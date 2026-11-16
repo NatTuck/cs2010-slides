@@ -1,0 +1,22 @@
+--- a/index.qmd
++++ b/index.qmd
+@@ -14,3 +14,8 @@
+ - [Seven Machines, One Computer](notional-machines-slides/index.qmd) — one
+   lecture on the notional machine: the same job evaluated six times, from
+   machine code up to a Clojure logic engine, and what changes at each layer.
++
++## Data
++
++- [A Month of New York Complaining](data-analysis/index.qmd) — one lecture on
++  data analysis: six verbs for working with tables, five questions about a
++  month of NYC 311 complaints, and where an LLM helps versus where it lies.
+--- a/_quarto.yml
++++ b/_quarto.yml
+@@ -16,6 +16,9 @@
+       - text: Seven Machines
+         menu:
+           - notional-machines-slides/index.qmd
++      - text: Data Analysis
++        menu:
++          - data-analysis/index.qmd
+   search: true

@@ -1,0 +1,77 @@
+/*-- scss:defaults --*/
+
+// CS 2010 data-analysis deck theme. Rust/amber, so it reads as its own deck
+// next to the boolean deck's green and the CS 4250 blue.
+$presentation-heading-color: #7c2d12;
+$presentation-heading-font-weight: 700;
+$link-color: #7c2d12;
+$code-block-font-size: 0.72em;
+
+/*-- scss:rules --*/
+
+// The fonts themselves live in assets/fonts.css, linked with `css:` in the
+// deck's YAML. See the comment at the top of that file for why.
+
+.reveal h1,
+.reveal h2,
+.reveal h3 {
+  text-transform: none;
+}
+
+.reveal .slide-number {
+  color: #7c2d12;
+}
+
+.reveal .footer {
+  font-size: 0.5em;
+  color: #6b7280;
+}
+
+.reveal table {
+  font-size: 0.78em;
+}
+
+.reveal table th {
+  background: #fff7ed;
+}
+
+.reveal table code {
+  background: none;
+  color: #7c2d12;
+}
+
+.reveal p code,
+.reveal li code,
+.reveal td code {
+  color: #7c2d12;
+  background: #f5f0ea;
+  padding: 0.04em 0.22em;
+  border-radius: 3px;
+}
+
+// Side-by-side language columns: Python on the left, R on the right, with a
+// small label so the split reads instantly.
+.reveal .lang-label {
+  text-align: center;
+  font-weight: 700;
+  color: #7c2d12;
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.2em;
+}
+
+// Keep the code blocks in the two columns from blowing up the slide.
+.reveal .columns .column pre code {
+  font-size: 0.62em;
+  line-height: 1.25;
+}
+
+// A big number that anchors a finding slide.
+.reveal .bignum {
+  font-size: 2.6em;
+  font-weight: 700;
+  color: #7c2d12;
+  text-align: center;
+  margin: 0.1em 0;
+}
