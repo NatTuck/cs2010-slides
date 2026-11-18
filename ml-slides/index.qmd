@@ -1,0 +1,1317 @@
+---
+title: "The Shape of a Guess"
+subtitle: "What machine learning can predict: a number, a category, a group, a preference, the next word"
+author: "CS 2010 — Computing Fundamentals"
+date: today
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    css: assets/fonts.css
+    html-math-method: plain
+    slide-number: true
+    incremental: false
+    controls: true
+    progress: true
+    hash: true
+    center: false
+    code-line-numbers: true
+    chalkboard: true
+    footer: "CS 2010 · The Shape of a Guess"
+    preview-links: auto
+    fig-align: center
+    width: 1280
+    height: 800
+    margin: 0.08
+---
+
+## One question, six shapes {.smaller}
+
+Machine learning is not one technique. It is a family of ways to fill in a
+blank — and the **shape of the answer** decides the method.
+
+| you want to predict | the shape of the answer | the method |
+|---|---|---|
+| how much? | a number | **regression** |
+| which one? | a category | **classification** |
+| what groups? | a group | **clustering** |
+| what structure? | a simpler picture | **PCA** |
+| what will you like? | a preference | **recommendation** |
+| what comes next? | the next thing | **generation** |
+
+Every one of them gets the same four slides: **what the problem is**, **how the
+approach works**, **whether it helps**, and **one example followed all the way
+through**.
+
+::: {.notes}
+This is the whole lecture in one table, and the last line is the contract: for
+every topic we reach, the same four questions get answered on the slides.
+
+Say the thesis out loud: the shape of the answer decides the method. Students
+who learn this stop asking "which algorithm is best?" and start asking "what am
+I predicting?" — which is the better question.
+:::
+
+# Part 0 — The Map
+
+## A model is fit to examples {.smaller}
+
+::: {.columns}
+::: {.column width="52%"}
+An 8 × 8 image is **64 numbers** — the *features*.
+
+The digit 0–9 is the *label*. One row is one *example*.
+
+We hide the answers for 30% of the data. The only honest score is on the
+**540 digits the model never saw**.
+
+A classifier is a function from 64 numbers to one of ten labels.
+:::
+
+::: {.column width="48%"}
+![](figs/fig-digits.svg){width="100%"}
+:::
+:::
+
+::: {.notes}
+The digits are our running example for classification — not the whole deck,
+just the shape we can see. Point at the grid: four examples of each digit, and
+every one is a table of small integers.
+
+The vocabulary is the same as Monday's: rows are examples, columns are
+features. The new thing is that one column is the answer we want to predict.
+
+The train/test split is the single most important habit in the lecture.
+:::
+
+## Every model makes the same three calls {.smaller}
+
+::: {.columns}
+::: {.column width="55%"}
+```python
+from sklearn.neighbors import KNeighborsClassifier
+
+model = KNeighborsClassifier(3)
+
+model.fit(X_train, y_train)     # learn from the answers
+model.predict(X_test)           # guess the held-back examples
+model.score(X_test, y_test)     # 0.985
+```
+:::
+
+::: {.column width="45%"}
+**fit** — learn from examples.
+
+**predict** — answer for new ones.
+
+**score** — check the answers.
+
+A line, a tree, a clustering, a recommender: the same three calls.
+
+Monday's six verbs become these three.
+:::
+:::
+
+::: {.notes}
+The differences between every method in this deck live inside `fit`.
+Everything else — the data, the split, the scoring, the question — is
+identical. That is why a survey is possible in one lecture.
+:::
+
+## Always beat the dumb baseline {.smaller}
+
+The most common digit is **3** — 183 of the 1,797 examples.
+
+A "classifier" that always answers 3 is right **10.2%** of the time.
+
+For a regression, the dumb baseline is the **mean**.
+
+::: {.fragment}
+If 1% of your email is spam, "never spam" is **99% accurate** and completely
+useless.
+
+Accuracy alone is a liar. Every real model has to beat the dumb baseline
+first.
+:::
+
+::: {.notes}
+The baseline is not a straw man; it is the number that tells you whether your
+model learned anything. On balanced digits the floor is about 10%. On
+imbalanced data the floor can be 99%, which is why "99% accurate" is often a
+warning sign rather than a boast.
+:::
+
+# Part I — A Number
+
+## How much will this table tip? {.smaller}
+
+<div class="beat">The problem</div>
+
+![](figs/fig-tips.svg){width="74%"}
+
+A restaurant wants to know **how much this table will tip**, before the bill is
+paid. The answer is a number, and the guess has to be close enough to plan
+with.
+
+The dumb answer is the average tip — the dashed line. It is right on average
+and wrong for every individual table.
+
+::: {.notes}
+Start with the question, not the method. Everyone has left a tip and everyone
+has a guess about what drives it. The bill is the feature; the tip is the
+number we want.
+
+Point at the dashed mean line: that is what you get for free, without looking
+at the bill at all. The whole of this topic is "how much better can we do than
+that line, using one column?"
+:::
+
+## Why a line? {.smaller}
+
+<div class="beat">Why this method?</div>
+
+The answer we want is a **number**, and the one thing we know is another
+number. The simplest rule that turns one into the other is a line: two numbers
+describe it completely, and it can be checked against every table we have.
+
+Anything fancier — a curve, a tree, a network — has to beat this line before it
+is worth the trouble. So the line is not a toy: it is the standard the rest
+have to clear.
+
+::: {.notes}
+This is the justification: a line is chosen because the problem is one number
+predicting another, and a line is the least machinery that can do it.
+:::
+
+## A line is a rule {.smaller}
+
+<div class="beat">The approach</div>
+
+::: {.columns}
+::: {.column width="52%"}
+Fit a straight line through the cloud:
+
+::: {.formula}
+tip ≈ 0.92 + 0.105 × bill
+:::
+
+That formula *is* the model. Give it a bill, it gives back a tip:
+
+| bill | the line says |
+|---|---:|
+| $10 | $1.97 |
+| $30 | $4.07 |
+| $50 | $6.17 |
+:::
+
+::: {.column width="48%"}
+Two numbers describe the whole line:
+
+- **slope 0.105** — each extra $10 of bill adds about **$1.05** to the guess.
+- **intercept 0.92** — the guess for a $0 bill, which is nonsense, and a sign
+  the line is only meant for the range we saw.
+
+> **Regression:** predicting a number from other numbers, by fitting a rule
+> that is as close as possible to the examples.
+:::
+:::
+
+::: {.notes}
+The point of this slide is that a model is not a mystery: here it is, two
+numbers and a multiplication.
+
+The intercept being nonsense is worth saying out loud — it keeps students from
+believing the line is a law of nature. It is a summary of this data.
+:::
+
+## How the line is chosen {.smaller}
+
+<div class="beat">The approach</div>
+
+![](figs/fig-leastsquares.svg){width="100%"}
+
+For every dot, the **miss** is the vertical gap to the line. Square each miss,
+so a miss above and a miss below do not cancel. Add them up.
+
+The line with the **smallest total** wins. That is all "least squares" means.
+
+::: {.notes}
+Three candidates on the same fifteen tables. The steep line and the shallow
+line both look plausible; the total says otherwise: 14, 9, 2.
+
+Squaring is what makes the arithmetic work: it punishes one big miss more than
+two small ones, and it stops the signs cancelling. It also means the line is
+dragged towards outliers, which is the failure mode to mention.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+::: {.columns}
+::: {.column width="50%"}
+![](figs/fig-residuals.svg){width="100%"}
+:::
+
+::: {.column width="50%"}
+Against the mean, the line earns its keep:
+
+| | typical miss |
+|---|---:|
+| guess the mean | **$1.38** |
+| use the bill | **$1.02** |
+
+**R² = 0.46**: the line explains 46% of the variation in tips. The other 54%
+is everything the bill does not know — the service, the weather, the party.
+
+A model that cannot beat the mean has found nothing.
+:::
+:::
+
+::: {.notes}
+Read the two misses out loud. $1.38 to $1.02 is a 26% improvement, which is
+real but modest — and that is the honest shape of most regression on real data.
+
+R² is the share of the variation explained. 0.46 is not a failure; tipping is
+noisy. The number that matters for a decision is the typical miss.
+:::
+
+## One table, end to end {.smaller}
+
+<div class="beat">An example</div>
+
+![](figs/fig-one-table.svg){width="80%"}
+
+A table with a **$31.85** bill. The line says the tip will be **$4.27**. The
+tip was **$3.18** — a miss of **$1.09**, about the typical miss.
+
+That is the whole method: one row in, one number out, and a miss you can
+measure.
+
+::: {.notes}
+This is the slide that makes the formula concrete: a real row from the file,
+the prediction, the answer, and the gap between them.
+
+Everything in the rest of the deck is a variation on this move — an input, a
+rule, an answer, and a way to score the gap.
+:::
+
+## The same line with a calendar {.smaller}
+
+<div class="beat">An example</div>
+
+![](figs/fig-forecast.svg){width="96%"}
+
+Now the number is **passengers next month**, and one feature is the month.
+A trend alone misses the summer peak; the month fixes it.
+
+Trend only: off by **59**. Same month last year: **48**. Trend + calendar:
+**37**.
+
+::: {.notes}
+Same method, harder data. The new idea is only that the calendar is a feature:
+eleven 0/1 columns for the month, and the line becomes a sawtooth.
+
+The progression 59 → 48 → 37 is the useful part: each step is a better feature,
+not a better algorithm.
+:::
+
+# Part II — A Category
+
+## Which digit is this? {.smaller}
+
+<div class="beat">The problem</div>
+
+::: {.columns}
+::: {.column width="50%"}
+A **classifier** predicts a category: spam or not, sick or well, which digit.
+
+The input is still a row of numbers. A digit is **64 pixels**, each 0–16.
+
+The model never hears the word "stroke". It gets 64 numbers and has to find the
+pattern — and the same digit looks different every time somebody writes it.
+
+The dumb answer here is "always say 3", which is right **10.2%** of the time.
+:::
+
+::: {.column width="50%"}
+![](figs/fig-digit.svg){width="100%"}
+:::
+:::
+
+::: {.notes}
+Put the numbers on the board and let them see that there is no magic: the
+image is a table of small integers, and that is the entire input.
+:::
+
+## There is no formula for "looks like a 3" {.smaller}
+
+<div class="beat">Why this method?</div>
+
+We cannot write a rule that turns 64 pixel values into "3". Nobody can say
+which pixels matter, and the same digit is written differently every time.
+
+What we do have is **1,257 examples with the answers attached**. So every
+method in this part works the same way:
+
+> **Compare the new digit with stored examples, and let the comparison decide.**
+
+Three different comparisons, three methods: the **nearest example**, a
+**series of pixel questions**, and a **crowd of question-askers**.
+
+::: {.notes}
+This is the justification slide, and it is the one that makes the three methods
+feel inevitable rather than arbitrary: the only evidence available is the
+training set, so every method has to be a way of using it.
+:::
+
+## The dumbest classifier that works {.smaller}
+
+<div class="beat">The method</div>
+
+Keep every training digit. To classify a new one, measure how far it is from
+each digit you already have, and copy the label of the **closest**.
+
+Distance is the ordinary straight-line distance across the 64 pixels: add up
+the squared difference in each pixel, then take the square root.
+
+![](figs/fig-distance.svg){width="86%"}
+
+The closest of the 1,257 training digits differs by a distance of **19** —
+under a third of a shade per pixel. Two handwriting samples that close should
+be the same digit.
+
+::: {.notes}
+This is the whole method: no training, no weights, no parameters. `fit` stores
+the array; `predict` measures 1,257 distances and takes the smallest.
+
+The 19 is the number to point at. It is not a small number because the digits
+are similar in a trivial way — it is small because these two really are the
+same shape.
+:::
+
+## Let the nearest ten vote {.smaller}
+
+<div class="beat">The method</div>
+
+![](figs/fig-neighbours.svg){width="100%"}
+
+One neighbour is a fragile answer: a single odd digit can decide everything.
+So take the **k closest** and let them vote — here, the ten closest.
+
+Seven say 3. Three say 8. The answer is "3, with 30% doubt".
+
+::: {.notes}
+The three 8s are not noise: they are the digits that genuinely look like this
+3, which is why they get a vote.
+
+k is the one knob this method has. The scoreboard later in this part shows what
+it is worth: one neighbour is already 98.3%.
+:::
+
+## A tree asks one pixel at a time {.smaller}
+
+<div class="beat">The method</div>
+
+![](figs/fig-tree.svg){width="96%"}
+
+Each box is a **yes/no question about one pixel**. Follow the answers down the
+branches; the leaf you land in is the answer, with the number of training
+digits that landed there.
+
+It is built greedily: try every pixel and every threshold, keep the question
+that **separates the two piles best**, then repeat on each side with the digits
+that went that way.
+
+::: {.notes}
+The greedy part is the whole of "how a decision tree is built": at each step
+it looks for the single question that leaves the purest split, and never goes
+back to reconsider.
+
+This is the most explainable model in the deck: the path down is the reason.
+:::
+
+## The same digit, a different answer {.smaller}
+
+<div class="beat">An example</div>
+
+![](figs/fig-tree-path.svg){width="96%"}
+
+Three questions deep, the tree lands in a pile of **614** training digits:
+**115 threes** and **115 eights**. It is a tie, broken by an arbitrary rule. It
+says 3 — and it is right by luck.
+
+Let the tree keep splitting until every leaf holds a handful of digits, and the
+same 3 lands in a leaf of **two** training digits, both 8s. It says **8**, with
+no doubt at all.
+
+::: {.notes}
+This is the pair that makes the lecture: nearest neighbour says "3, with 30%
+doubt" and is right; a fully grown tree says "8" and is wrong.
+
+Both used the same 1,257 examples. The difference is whether the model
+generalises or memorises.
+:::
+
+## Where it stops helping {.smaller}
+
+<div class="beat">Where it stops helping</div>
+
+![](figs/fig-overfit.svg){width="76%"}
+
+A tree three questions deep gets **47.6%** — too simple. Unlimited depth gets
+**100% on the data it trained on and 84.3% on the data it never saw**.
+
+That gap is **overfitting**: the model learned the examples, not the pattern.
+The previous slide is the extreme case — a leaf with two training digits in it.
+
+::: {.notes}
+The train/test gap is the symptom. Whenever training accuracy is much higher
+than test accuracy, the model is memorizing.
+
+This is the reason the test set exists, and everything after this point in the
+lecture is scored on held-out data.
+:::
+
+## A hundred trees, each a little wrong {.smaller}
+
+<div class="beat">The method</div>
+
+Grow a hundred trees. Each one sees a **random sample of the rows** — some
+digits twice, some not at all — and each split may only look at a random
+handful of pixels.
+
+So each tree asks different questions. Three of them, on the same 3:
+
+| tree | its first question | its answer |
+|---|---|---|
+| 1 | is pixel (4,4) dark? | 9 |
+| 2 | is pixel (3,6) dark? | 3 |
+| 3 | is pixel (2,5) dark? | 3 |
+
+Two to one for 3. Let all hundred vote.
+
+::: {.notes}
+The randomness is not a gimmick: it is what makes the trees wrong in different
+places, which is the only reason averaging helps.
+
+Each tree is still grown to full depth, so each one still memorises its own
+sample. The crowd cancels the memorising.
+:::
+
+## Why the crowd wins {.smaller}
+
+<div class="beat">Does it help?</div>
+
+![](figs/fig-forest.svg){width="80%"}
+
+One deep tree gets **84.3%**. A hundred deep trees, each on a different sample,
+average to **97.0%** — a random forest.
+
+The individual trees are still wrong as often as before. Their mistakes are
+just in **different places**, so the vote cancels them.
+
+::: {.notes}
+The price: a hundred trees is a hundred times the compute, and the explanation
+is gone — you can no longer point at a path.
+
+Ask them to guess what the curve looks like for ten trees, and why it starts
+below the dashed line.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+![](figs/fig-scoreboard.svg){width="76%"}
+
+| model | what it is, in one line |
+|---|---|
+| nearest neighbour | copy the closest example |
+| decision tree | twenty yes/no questions about pixels |
+| random forest | a hundred trees voting |
+
+The dumb answer is **10.2%**; every real model is above **84%**; the gap
+between the simplest and the fanciest is about **13 points**.
+
+::: {.notes}
+The honest caveat: this is small, clean, low-dimensional data. On images,
+speech and language the fancy methods win by much more.
+
+If a fancy model cannot beat "copy the nearest example" on your data, the
+problem is probably the data, not the model.
+:::
+
+## One digit, end to end {.smaller}
+
+<div class="beat">An example</div>
+
+::: {.columns}
+::: {.column width="56%"}
+![](figs/fig-probs.svg){width="100%"}
+:::
+
+::: {.column width="44%"}
+The test digit is a 3. Ten neighbours vote, and this is the tally.
+
+The answer is "3, with **30% doubt**".
+
+The doubt is not decoration. It is a **distribution** over the ten digits —
+and the last part of this lecture is what you can do with one.
+:::
+:::
+
+::: {.notes}
+A label is a decision, and a decision throws information away.
+
+This is the example the ending builds on: everything in Part VI is what happens
+when you keep the doubt instead of discarding it.
+:::
+
+# Part III — A Group
+
+## What groups are in here? {.smaller}
+
+<div class="beat">The problem</div>
+
+::: {.columns}
+::: {.column width="48%"}
+![](figs/fig-geo.svg){width="100%"}
+:::
+
+::: {.column width="52%"}
+Four thousand 311 calls, each with a **(latitude, longitude)**. Nothing else.
+
+Nobody tells us which calls are Bronx and which are Brooklyn. There is no
+label to predict, and no answer to check against.
+
+The question is: **does this cloud have parts?**
+:::
+:::
+
+::: {.notes}
+This is Monday's k-means with the labels taken away. The data is a 4,000 call
+sample; the features are two numbers.
+
+Say clearly that there is no right answer here. That is the difference between
+this topic and the previous two, and it changes what "score" means.
+:::
+
+## Why distance? {.smaller}
+
+<div class="beat">Why this method?</div>
+
+There are no labels here, so nothing can be right or wrong, and nothing can be
+scored. The only thing we can measure is **how far apart two points are**.
+
+So "group" has to mean "points that are close to each other", and the method
+has to be a way of finding clumps of closeness. Distance is not a choice we
+made; it is the only evidence in the file.
+
+::: {.notes}
+The justification for unsupervised methods is always the same shape: no
+labels, therefore the only structure available is in the geometry.
+:::
+
+## A group is points that are close together {.smaller}
+
+<div class="beat">The approach</div>
+
+Two points are **close** if the straight-line distance between them is small.
+
+A good set of groups is **tight inside** and **far apart between**: points in
+the same group should be near each other, and the groups should not overlap.
+
+We choose the number of groups **k**. There is no correct k — only a defensible
+one.
+
+> **Clustering:** finding groups in data when nobody has told you what the
+> groups are.
+
+::: {.notes}
+Unsupervised learning is the other half of the map. There is no right answer
+to check against, so "score" means something different: tight inside, far apart
+between.
+
+The choice of k is a judgement, and the next slides show both how the algorithm
+uses it and how to argue about it.
+:::
+
+## The loop {.smaller}
+
+<div class="beat">The approach</div>
+
+![](figs/fig-kmeans-loop.svg){width="100%"}
+
+Drop k centres at random. **Assign** every point to its nearest centre.
+**Move** each centre to the mean of its points. Repeat until nothing moves.
+
+::: {.notes}
+The algorithm is two steps on a loop, and it always converges — though not
+necessarily to the best answer, which is why real code runs it several times
+(`n_init=10`).
+
+Panel 3 is the one to dwell on: the centres move to the middle of what they
+captured, which is what makes the next assignment better.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+::: {.columns}
+::: {.column width="50%"}
+![](figs/fig-kmeans.svg){width="100%"}
+:::
+
+::: {.column width="50%"}
+Five groups, from nothing but coordinates.
+
+The five patches are the city's **density**, and they land close to the
+boroughs — nobody told it about geography.
+
+They are not the boroughs: a cluster is a patch of dense calls, and a borough
+is a government. The model found structure, not meaning.
+:::
+:::
+
+::: {.notes}
+This is the wow slide, and it is also the honest one: the clusters reproduce
+the boroughs because boroughs are how the city's density is organised.
+
+The star is the address from Monday's outlier — the same building that turns up
+again two slides from now.
+:::
+
+## How many groups? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+![](figs/fig-elbow.svg){width="66%"}
+
+The curve shows how much spread is left after k groups. It always falls; the
+question is where it stops falling fast.
+
+The bend is around **4–6**. We chose **5** because the city has five boroughs —
+a judgement, not a law.
+
+::: {.notes}
+The elbow is a heuristic and the deck should say so. There is no sharp corner
+here, and pretending there is would be dishonest.
+
+If a student asks "what is the right k?", the answer is "the one you can
+defend", plus the elbow as evidence.
+:::
+
+## One address, end to end {.smaller}
+
+<div class="beat">An example</div>
+
+![](figs/fig-addresses.svg){width="80%"}
+
+One address filed **14,362** complaints in November. The next filed **728**.
+That is a 20× gap.
+
+Same idea, one number per point: model what **normal** looks like, then flag
+what is far from it.
+
+::: {.notes}
+This is the real anomaly from Monday's deck, now as a method. The top address
+is not far away in space; it is far away in the distribution. The star on the
+clustering map was the same building.
+
+The honest ending: the data cannot tell you whether this is one relentless
+resident or a forwarding service. Someone should go and look.
+:::
+
+# Part IV — A Picture
+
+## 64 numbers is too many {.smaller}
+
+<div class="beat">The problem</div>
+
+::: {.columns}
+::: {.column width="54%"}
+A digit is a point in **64-dimensional space**. You cannot draw that, and
+neither can I.
+
+Most of the 64 numbers are redundant. The spread of each pixel across all 1,797
+digits is on the right: the border barely moves, so it cannot help tell one
+digit from another.
+
+We want **fewer numbers that keep most of the structure**.
+:::
+
+::: {.column width="46%"}
+![](figs/fig-variance.svg){width="100%"}
+:::
+:::
+
+::: {.notes}
+This is the same data as the classification section, now with the labels put
+aside. The question is not "which digit?" but "what does this cloud look
+like?"
+
+The heat map is the honest version of "mostly redundant": the corner pixels
+have a spread near zero, so they carry no information about which digit it is.
+:::
+
+## Why the directions of spread? {.smaller}
+
+<div class="beat">Why this method?</div>
+
+We have to keep fewer numbers, so we have to decide which ones to throw away.
+A column that is the same for every digit — the border — tells us nothing. A
+column that moves in step with another one is redundant.
+
+So the numbers worth keeping are the **directions in which the data actually
+varies**. That is the whole idea of a principal component.
+
+::: {.notes}
+The justification is a throw-away argument: if you must lose information, lose
+the information that was not distinguishing anything.
+:::
+
+## A new axis is a combination {.smaller}
+
+<div class="beat">The approach</div>
+
+::: {.columns}
+::: {.column width="50%"}
+![](figs/fig-pca-axes.svg){width="100%"}
+:::
+
+::: {.column width="50%"}
+Centre the data, then find the direction in which it spreads the most. That is
+the **first component** — the longest shadow of the cloud.
+
+The second component is the longest direction at **right angles** to the first.
+
+Each component comes with a share of the **variance**: how much of the spread
+it carries.
+
+> **Principal component analysis:** replacing many correlated columns with a
+> few new ones, built as weighted combinations of the originals.
+:::
+:::
+
+::: {.notes}
+PCA is a rotation, not a selection: it builds new axes out of the old ones.
+That is why the components are combinations of pixels, not single pixels.
+
+"Longest shadow" is the intuition to leave them with: shine a light, look at
+the shadow, rotate the light until the shadow is longest.
+:::
+
+## The shadow {.smaller}
+
+<div class="beat">The approach</div>
+
+![](figs/fig-projection.svg){width="90%"}
+
+Drop every digit straight down onto the first component: each one becomes **a
+single number**.
+
+That is all a component does — it throws information away on purpose, and keeps
+the part that varies most.
+
+::: {.notes}
+This is the slide that makes "28.5% of the spread" mean something: the numbers
+on the right are what survives the drop.
+
+The dashes are the information thrown away: how far each point sat off the
+axis. Two components keep two numbers per digit; forty keep forty.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+::: {.columns}
+::: {.column width="62%"}
+![](figs/fig-pca.svg){width="100%"}
+:::
+
+::: {.column width="38%"}
+Two numbers per digit instead of 64.
+
+The digits form **islands**: similar digits land near each other. But the
+islands overlap — a 2-D shadow cannot separate ten handwriting styles.
+
+Two components carry **28.5%** of the spread, so this is a **lossy summary**,
+not the data.
+:::
+:::
+
+::: {.notes}
+The colours are the true labels, which PCA never saw. The islands are real; the
+overlap is also real.
+
+This is a good place to say that unsupervised structure is not classification.
+PCA does not know what a 3 is; it only knows where the spread is.
+:::
+
+## Ten numbers instead of 64 {.smaller}
+
+<div class="beat">An example</div>
+
+![](figs/fig-pca-recon.svg){width="100%"}
+
+Keep k components, then rebuild the image from them.
+
+One component: **15%** of the spread. Ten: **74%**, and the digit is readable.
+Forty: **99%**.
+
+::: {.notes}
+This is compression, and it is the same projection read backwards.
+
+The percentages are the share of variance, not the share of pixels — worth
+saying, because students read "74%" as "74% of the picture".
+:::
+
+# Part V — A Preference
+
+## A table with holes in it {.smaller}
+
+<div class="beat">The problem</div>
+
+![](figs/fig-ratings.svg){width="82%"}
+
+A **recommendation** predicts a preference: a rating, a click, a song.
+
+The data is a **matrix**, not a table: users down one side, films down the
+other, and most cells are empty. 149 of 240 here.
+
+The question is the **missing cell**: what would this user give this film?
+
+::: {.notes}
+This is the shape that does not fit the table metaphor. Every user rates a few
+films; nobody rates them all. The holes are the point.
+
+The Netflix Prize is the famous version: one million dollars for a 10%
+improvement in predicting missing ratings.
+:::
+
+## Why other people's ratings? {.smaller}
+
+<div class="beat">Why this method?</div>
+
+We want to fill a cell nobody filled. There is no rule that turns a user and a
+film into a rating.
+
+The only evidence in the file is **what other people said about the same
+film** — and the useful ones are the people whose taste already matches. So the
+method has to be: find those people, and average what they said.
+
+::: {.notes}
+Justification: the missing cell has no features of its own, so the only
+information about it is other people's overlapping ratings.
+:::
+
+## People like you {.smaller}
+
+<div class="beat">The approach</div>
+
+::: {.columns}
+::: {.column width="50%"}
+Find the users whose ratings look most like yours, and let them vote on the
+film you have not seen.
+
+**Similarity** is computed only over films **both** users rated — otherwise a
+user who rated everything would look similar to everyone.
+
+Each user's ratings are **centred** first: a harsh grader and a generous one
+can still agree.
+:::
+
+::: {.column width="50%"}
+For user 215 and *Fight Club*:
+
+| neighbour | similarity | their rating |
+|---|---:|---:|
+| 581 | 0.94 | 4.5 |
+| 211 | 0.78 | 5.0 |
+| 471 | 0.76 | 4.0 |
+| 419 | 0.70 | 5.0 |
+| 111 | 0.62 | 5.0 |
+:::
+:::
+
+::: {.notes}
+The centring matters more than it looks: a user who rates everything 5 and a
+user who rates everything 3 would otherwise look dissimilar even when they
+agree on the ranking.
+
+Ask the room what goes wrong: sparse overlap, popularity bias, and the fact
+that nobody has rated the film you most need to predict.
+:::
+
+## The weighted average {.smaller}
+
+<div class="beat">The approach</div>
+
+::: {.columns}
+::: {.column width="52%"}
+Each neighbour's rating is multiplied by their similarity; the total is then
+divided by the total similarity.
+
+| neighbour | similarity × rating |
+|---|---:|
+| 581 | 0.94 × 4.5 = 4.23 |
+| 211 | 0.78 × 5.0 = 3.90 |
+| 471 | 0.76 × 4.0 = 3.04 |
+| 419 | 0.70 × 5.0 = 3.50 |
+| 111 | 0.62 × 5.0 = 3.10 |
+| **total** | **17.77 ÷ 3.80 = 4.68** |
+:::
+
+::: {.column width="48%"}
+A neighbour who agrees with you more gets more of the vote — that is the
+"weighted" part.
+
+The nearest neighbour alone would have said **4.5**. The crowd says **4.68**.
+
+That is the whole of user-user collaborative filtering.
+:::
+:::
+
+::: {.notes}
+The arithmetic is on the slide so it can be checked: the five rows from the
+previous slide are exactly the five terms in the sum, and they are the only
+five the model uses.
+
+At scale the same idea is done with matrix factorization, and a missing cell
+becomes a dot product. Same arithmetic, fewer numbers.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+![](figs/fig-recommend.svg){width="70%"}
+
+*Fight Club* was predicted at **4.68**; the actual rating was **4.5**. We hid a
+rating we knew and got it back to within a fifth of a point.
+
+The violet bars are films already rated — the check. The orange ones are the
+**recommendations**: films user 215 has not seen.
+
+::: {.notes}
+The ranked list is what a recommender actually ships: not one prediction, but
+an order.
+
+Toy Story is the top unrated film at 4.51. Schindler's List scores higher but
+is already rated, which is why the two colours matter.
+:::
+
+## A new user has no ratings {.smaller}
+
+<div class="beat">An example</div>
+
+A new user has rated nothing. A new film has been rated by nobody.
+
+Every method on the previous slides needs **other people's opinions**, and for
+a brand-new user or film there are none. That is the **cold start**, and no
+amount of matrix arithmetic fixes it.
+
+The fixes are not arithmetic: ask the new user a few questions, or use content
+features — genre, cast, text.
+
+::: {.notes}
+The cold start is the limit of collaborative filtering, and it is worth
+separating from the method itself.
+
+The other limit is the filter bubble: a recommender trained on what people
+already like will keep showing them more of the same. That is a product
+decision, not a bug in the arithmetic.
+:::
+
+# Part VI — The Next Thing
+
+## What comes next? {.smaller}
+
+<div class="beat">The problem</div>
+
+Some answers are **sequences**: the next character, the next word, the next
+frame of a film.
+
+A single label is not enough here. After "lord, " there are many characters
+that could come next, and several of them are reasonable.
+
+What we want is not one answer but **the whole set of answers with their
+chances** — a distribution.
+
+> **Distribution:** the possible answers, with the share of the time each one
+> happens. A histogram is one; a list of percentages is one.
+
+::: {.notes}
+This is the hinge of the whole lecture. Everything before this predicted one
+thing; here the object of prediction becomes a list of chances.
+
+If they have seen a histogram, they have seen a distribution: counts of how
+often each outcome happened, turned into shares.
+:::
+
+## Why counting? {.smaller}
+
+<div class="beat">Why this method?</div>
+
+We want the next character. There is no rule that says what follows "lord, ".
+
+The only evidence is **what followed it last time**. So we count, over every
+context in a million characters, and let the counts be the model. When we meet
+a context we have never seen, we fall back on how often each character appears
+at all.
+
+::: {.notes}
+Justification: no rule, but plenty of examples — which is exactly the
+situation where counting beats reasoning.
+:::
+
+## Count what follows {.smaller}
+
+<div class="beat">The approach</div>
+
+![](figs/fig-nextchar.svg){width="64%"}
+
+Train on 1 MB of Shakespeare. For every **six-character context**, count which
+character came next.
+
+This is one row of that table: after "lord, " the next character was "t" 18% of
+the time, "I" 17%, "w" 11%, and so on.
+
+Fit means **count**. Predict means **look up the row**.
+
+::: {.notes}
+Nothing here is a neural network. It is a table of counts, and it is a perfect
+classifier: the labels are the 65 characters that appear in the corpus.
+
+It is a bad language model by modern standards and a good classifier: 46.6%
+accuracy where guessing among 65 choices would give about 1.5%.
+:::
+
+## Two ways to read the row {.smaller}
+
+<div class="beat">The approach</div>
+
+![](figs/fig-sampling.svg){width="82%"}
+
+**Predict** takes the tallest bar: the answer is "t".
+
+**Sample** rolls a weighted die: take a bar at random, with taller bars more
+likely to win. This time it came back with "I".
+
+Same row, same numbers. One is a decision, the other is a draw.
+
+::: {.notes}
+This is the only new operation in the whole lecture, and it is one line of
+code: instead of `max`, use a random draw proportional to the weights.
+
+Say the consequence out loud: run it twice and you get two different answers.
+That is the difference between classifying and generating.
+:::
+
+## Does it help? {.smaller}
+
+<div class="beat">Does it help?</div>
+
+![](figs/fig-accuracy.svg){width="62%"}
+
+Six characters of context, 65 possible next characters.
+
+It gets the next character right **46.6%** of the time. Guessing at random
+would be about **1.5%**.
+
+That is not a good language model by modern standards. It is a perfectly good
+classifier — and everything in the next two slides is the same table, read
+differently.
+
+::: {.notes}
+46.6% on 65 choices is the number to remember: it is 30 times better than
+chance, and it is still wrong more often than right.
+
+The last sentence is the setup for the claim.
+:::
+
+## Sample it and it writes {.smaller}
+
+<div class="beat">An example</div>
+
+<!-- sample:start -->
+<div class="terminal">
+<pre>ROMEO:
+A gentle ears.
+
+Provost:
+I am disgracious lord, I will not out a word.
+
+PRINCE EDWARD IV:
+What she shall see us richly in the come to the people in
+a command. I was bad into a poor dukedom, through the southern lords, thou art a villain in love,
+</pre>
+</div>
+<!-- sample:end -->
+
+**Predict** a distribution → **sample** one character → append → repeat.
+
+It is not retrieving Shakespeare. It is guessing, then guessing again, 245
+times.
+
+::: {.notes}
+The sample is real output from the model in `figs/text.py`, with a fixed seed,
+so it is reproducible.
+
+It is obviously not an LLM — the words are invented, the grammar slips — and
+that is exactly the point. The model has no plan and no memory beyond six
+characters.
+:::
+
+## One distribution, two directions {.smaller}
+
+<div class="beat">The claim</div>
+
+| | this model | a modern language model |
+|---|---|---|
+| context | 6 characters | ~100,000 tokens |
+| choices | 65 characters | ~100,000 tokens |
+| parameters | a few million counts | hundreds of billions |
+| training text | 1 MB | trillions of tokens |
+
+The operation is identical: **P(next thing | context)**. Only the scale
+changed.
+
+::: {.claim}
+To tell things apart well, a model ends up learning how they are made.
+:::
+
+::: {.notes}
+The numbers on the right are orders of magnitude, not a specification.
+
+The point is the axis, not the values: more context, more choices, more
+parameters, more data. The operation at the centre does not change.
+
+Diffusion does the same trick with images: train a network to predict the
+noise in a blurry picture, run that prediction in a loop, and a picture
+appears.
+:::
+
+# Part VII — The Discipline
+
+## Accuracy is not enough {.smaller}
+
+::: {.columns}
+::: {.column width="52%"}
+Ask a narrower question: **is this digit a 3?**
+
+There are **55** threes in 540 test digits. "Never a 3" is **89.8% accurate** —
+and finds none of them.
+
+**Precision:** of the digits we call 3, how many are 3? **82%**
+
+**Recall:** of the real 3s, how many did we find? **91%**
+:::
+
+::: {.column width="48%"}
+![](figs/fig-confusion.svg){width="100%"}
+:::
+:::
+
+::: {.notes}
+Accuracy is one number, and on imbalanced data it is the wrong number.
+
+The 2x2 is the whole vocabulary: true positives, false positives, false
+negatives, true negatives. Which one you care about depends on the cost of the
+two mistakes.
+:::
+
+## Features are the real work {.smaller}
+
+The model sees numbers. Your table is not numbers yet.
+
+| raw | encoded | why |
+|---|---|---|
+| `day = "Sat"` | `day_Sat = 1`, others 0 | a model cannot multiply a word |
+| `bill = 42.7` | `(bill − mean) / sd` | keep one big column from dominating |
+| `smoker = "Yes"` | `smoker = 1` | two categories become one column |
+| `"no heat in apartment"` | counts of 4,000 words | text becomes a row of numbers |
+| missing `age` | median, or a "missing" flag | a blank is information too |
+
+Most of the work in a real project is this column, not the model.
+
+::: {.notes}
+This is the bridge from Monday's data analysis: the six verbs produce the
+table, and feature engineering turns the table into numbers the model can use.
+
+The line to repeat: the model is only as good as the columns you give it.
+:::
+
+## The model learns our biases {.smaller}
+
+A model learns the world **in the data**, including its unfairness.
+
+- **Feedback loops:** more policing in a neighbourhood records more crime,
+  which sends more police there.
+- **Proxy features:** zip code stands in for race; a resume model learns the
+  hiring history, not the job.
+- **Privacy:** a model that predicts a person is also a model that knows
+  something about them.
+
+The model is not neutral because it is arithmetic.
+
+::: {.notes}
+Every method in the deck optimises what is in the data; if the data encodes an
+unfair world, the model reproduces it, and the arithmetic makes it look
+objective.
+
+The 311 example is local: complaint counts measure calls, not problems.
+:::
+
+# Part VIII — Wrap
+
+## The map {.smaller}
+
+| you want | the method | reach for it when |
+|---|---|---|
+| a number | regression | the answer is a quantity |
+| a category | classification | the answer is one of a few labels |
+| a group | clustering | there are no labels |
+| a simpler picture | PCA | the table is wide and correlated |
+| a preference | recommendation | the data is a users × items matrix |
+| the next thing | generation | the answer is a sequence |
+
+Start with the shape of the answer. The method follows.
+
+::: {.notes}
+This is the slide to photograph. Six shapes, six methods, one question: what
+are you predicting?
+:::
+
+## Five things to remember {.smaller}
+
+1. The **shape of the answer** decides the method.
+2. Score on data the model **never saw**; beat the **dumb baseline**.
+3. Simple methods are close to fancy ones. The **boundary** is the thing.
+4. **Overfitting** is memorizing; the train/test gap is the symptom.
+5. Classification and generation are **two directions of one probability
+   model**.
+
+::: {.notes}
+If they remember one thing, make it number 1. If they remember two, make the
+second number 4.
+:::
+
+## Where this goes {.smaller}
+
+- **Monday:** k-means found groups with no labels at all.
+- **Today:** the shape of the answer — number, category, group, picture,
+  preference, next thing.
+- **Next:** the labels dissolve again, and the model learns the data itself.
+
+The same three calls — fit, predict, score — run a line, a tree, a
+recommender, and a trillion-parameter model.
+
+The lab: build the six, break the tree, sample the text.
+
+::: {.notes}
+End on the continuity, not on a summary. The three lectures are one story:
+unsupervised, supervised, generative.
+:::

@@ -1,0 +1,161 @@
+/*-- scss:defaults --*/
+
+// CS 2010 deck theme. Violet, so it reads as its own deck next to the
+// boolean deck's green and the data-analysis deck's rust.
+$presentation-heading-color: #4c1d95;
+$presentation-heading-font-weight: 700;
+$link-color: #4c1d95;
+$code-block-font-size: 0.78em;
+
+/*-- scss:rules --*/
+
+// The fonts themselves live in assets/fonts.css, linked with `css:` in the
+// deck's YAML. See the comment at the top of that file for why.
+
+.reveal h1,
+.reveal h2,
+.reveal h3 {
+  text-transform: none;
+}
+
+.reveal .slide-number {
+  color: #4c1d95;
+}
+
+.reveal .footer {
+  font-size: 0.5em;
+  color: #6b7280;
+}
+
+.reveal table {
+  font-size: 0.78em;
+}
+
+.reveal table th {
+  background: #f5f3ff;
+}
+
+.reveal table code {
+  background: none;
+  color: #4c1d95;
+}
+
+.reveal p code,
+.reveal li code,
+.reveal td code {
+  color: #4c1d95;
+  background: #f3f0fa;
+  padding: 0.04em 0.22em;
+  border-radius: 3px;
+}
+
+// Side-by-side language columns: Python on the left, R on the right, with a
+// small label so the split reads instantly.
+.reveal .lang-label {
+  text-align: center;
+  font-weight: 700;
+  color: #4c1d95;
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.2em;
+}
+
+// Keep the code blocks in the two columns from blowing up the slide.
+.reveal .columns .column pre code {
+  font-size: 0.70em;
+  line-height: 1.25;
+}
+
+// A big number that anchors a finding slide.
+.reveal .bignum {
+  font-size: 2.6em;
+  font-weight: 700;
+  color: #4c1d95;
+  text-align: center;
+  margin: 0.1em 0;
+}
+
+// Bayes' rule and the other one-line claims: plain text, centred, big.
+.reveal .formula {
+  text-align: center;
+  font-size: 1.25em;
+  margin: 0.6em 0;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #4c1d95;
+}
+
+// The one sentence a slide exists to say.
+.reveal .claim {
+  text-align: center;
+  font-size: 1.3em;
+  margin: 0.7em 0;
+  color: #4c1d95;
+  font-weight: 700;
+}
+
+// The generated Shakespeare sits in a terminal panel, so it reads as output
+// rather than as code the audience is meant to type.
+.reveal .terminal {
+  background: #1e1b2e;
+  border-radius: 6px;
+  padding: 0.75em 1.1em;
+  margin: 0.35em auto;
+  width: 94%;
+  box-shadow: 0 6px 18px rgba(30, 27, 46, 0.18);
+}
+
+.reveal .terminal pre {
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  border: none;
+  box-shadow: none;
+  color: #ece7f8;
+  font-size: 0.66em;
+  line-height: 1.38;
+  white-space: pre-wrap;
+}
+
+.reveal .terminal pre code {
+  color: #ece7f8;
+  background: transparent !important;
+  font-size: 1em;
+}
+
+// Part-header slides are just a title and a line of orientation.
+.reveal h1 {
+  font-size: 2.1em;
+}
+
+.reveal .columns {
+  align-items: center;
+}
+
+.reveal .column p {
+  margin-bottom: 0.25em;
+}
+
+/* the four beats, labelled at the top of a slide */
+.reveal .beat {
+  font-size: 0.5em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #7c3aed;
+  font-weight: 700;
+  margin: 0 0 0.45em 0;
+}
+
+/* definition callouts: a blockquote is how a term gets defined on a slide */
+.reveal blockquote {
+  border-left: 5px solid #a78bfa;
+  background: #f5f3ff;
+  padding: 0.45em 0.8em;
+  margin: 0.8em 0 0.4em 0;
+  font-style: normal;
+  font-size: 0.86em;
+  color: #1f2937;
+  box-shadow: none;
+  width: auto;
+}

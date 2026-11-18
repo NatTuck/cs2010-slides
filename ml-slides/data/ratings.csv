@@ -1,0 +1,150 @@
+user,movie,title,rating
+24,296,Pulp Fiction (1994),4.0
+24,318,The Shawshank Redemption (1994),4.5
+24,356,Forrest Gump (1994),4.5
+24,593,The Silence of the Lambs (1991),4.5
+24,2571,The Matrix (1999),4.0
+111,318,The Shawshank Redemption (1994),4.5
+111,356,Forrest Gump (1994),5.0
+111,480,Jurassic Park (1993),2.5
+111,593,The Silence of the Lambs (1991),0.5
+111,2571,The Matrix (1999),0.5
+111,2959,Fight Club (1999),5.0
+115,260,Star Wars: A New Hope (1977),5.0
+115,296,Pulp Fiction (1994),5.0
+115,480,Jurassic Park (1993),5.0
+115,593,The Silence of the Lambs (1991),5.0
+115,2571,The Matrix (1999),3.0
+122,260,Star Wars: A New Hope (1977),5.0
+122,296,Pulp Fiction (1994),5.0
+122,318,The Shawshank Redemption (1994),5.0
+122,356,Forrest Gump (1994),5.0
+122,480,Jurassic Park (1993),4.0
+122,593,The Silence of the Lambs (1991),5.0
+122,2571,The Matrix (1999),5.0
+122,2959,Fight Club (1999),5.0
+133,296,Pulp Fiction (1994),3.0
+133,318,The Shawshank Redemption (1994),4.0
+133,356,Forrest Gump (1994),4.0
+133,480,Jurassic Park (1993),3.0
+133,527,Schindler's List (1993),4.0
+133,593,The Silence of the Lambs (1991),3.0
+152,260,Star Wars: A New Hope (1977),3.0
+152,296,Pulp Fiction (1994),4.5
+152,318,The Shawshank Redemption (1994),3.5
+152,527,Schindler's List (1993),4.5
+152,593,The Silence of the Lambs (1991),4.5
+152,2571,The Matrix (1999),4.0
+152,2959,Fight Club (1999),5.0
+179,1,Toy Story (1995),4.0
+179,296,Pulp Fiction (1994),4.0
+179,318,The Shawshank Redemption (1994),5.0
+179,356,Forrest Gump (1994),5.0
+179,480,Jurassic Park (1993),4.0
+179,593,The Silence of the Lambs (1991),4.0
+211,260,Star Wars: A New Hope (1977),4.5
+211,296,Pulp Fiction (1994),4.5
+211,318,The Shawshank Redemption (1994),5.0
+211,356,Forrest Gump (1994),4.5
+211,2571,The Matrix (1999),5.0
+211,2959,Fight Club (1999),5.0
+215,260,Star Wars: A New Hope (1977),4.5
+215,296,Pulp Fiction (1994),3.5
+215,318,The Shawshank Redemption (1994),5.0
+215,356,Forrest Gump (1994),3.5
+215,527,Schindler's List (1993),4.5
+215,593,The Silence of the Lambs (1991),3.0
+215,2959,Fight Club (1999),4.5
+231,260,Star Wars: A New Hope (1977),4.0
+231,296,Pulp Fiction (1994),4.0
+231,527,Schindler's List (1993),2.0
+231,593,The Silence of the Lambs (1991),4.0
+231,2571,The Matrix (1999),5.0
+251,296,Pulp Fiction (1994),5.0
+251,318,The Shawshank Redemption (1994),5.0
+251,356,Forrest Gump (1994),5.0
+251,527,Schindler's List (1993),5.0
+251,593,The Silence of the Lambs (1991),5.0
+251,2571,The Matrix (1999),5.0
+251,2959,Fight Club (1999),5.0
+419,296,Pulp Fiction (1994),5.0
+419,318,The Shawshank Redemption (1994),5.0
+419,356,Forrest Gump (1994),4.5
+419,480,Jurassic Park (1993),3.5
+419,527,Schindler's List (1993),5.0
+419,593,The Silence of the Lambs (1991),3.0
+419,2571,The Matrix (1999),4.0
+419,2959,Fight Club (1999),5.0
+424,296,Pulp Fiction (1994),4.5
+424,318,The Shawshank Redemption (1994),3.5
+424,593,The Silence of the Lambs (1991),4.0
+424,2571,The Matrix (1999),2.0
+424,2959,Fight Club (1999),4.5
+428,260,Star Wars: A New Hope (1977),3.5
+428,296,Pulp Fiction (1994),4.5
+428,356,Forrest Gump (1994),3.0
+428,480,Jurassic Park (1993),2.0
+428,593,The Silence of the Lambs (1991),2.5
+428,2571,The Matrix (1999),4.0
+428,2959,Fight Club (1999),4.0
+471,1,Toy Story (1995),5.0
+471,296,Pulp Fiction (1994),4.0
+471,356,Forrest Gump (1994),3.0
+471,527,Schindler's List (1993),4.5
+471,2571,The Matrix (1999),3.5
+471,2959,Fight Club (1999),4.0
+484,1,Toy Story (1995),4.5
+484,318,The Shawshank Redemption (1994),5.0
+484,356,Forrest Gump (1994),5.0
+484,480,Jurassic Park (1993),4.0
+484,2959,Fight Club (1999),5.0
+486,296,Pulp Fiction (1994),5.0
+486,318,The Shawshank Redemption (1994),5.0
+486,356,Forrest Gump (1994),5.0
+486,480,Jurassic Park (1993),5.0
+486,593,The Silence of the Lambs (1991),3.0
+490,1,Toy Story (1995),3.5
+490,296,Pulp Fiction (1994),4.0
+490,356,Forrest Gump (1994),3.5
+490,593,The Silence of the Lambs (1991),4.0
+490,2571,The Matrix (1999),4.0
+490,2959,Fight Club (1999),3.5
+514,1,Toy Story (1995),4.0
+514,260,Star Wars: A New Hope (1977),5.0
+514,296,Pulp Fiction (1994),4.0
+514,356,Forrest Gump (1994),4.0
+514,480,Jurassic Park (1993),4.5
+514,593,The Silence of the Lambs (1991),5.0
+514,2571,The Matrix (1999),4.0
+514,2959,Fight Club (1999),2.5
+577,260,Star Wars: A New Hope (1977),5.0
+577,318,The Shawshank Redemption (1994),5.0
+577,356,Forrest Gump (1994),5.0
+577,480,Jurassic Park (1993),5.0
+577,527,Schindler's List (1993),5.0
+577,593,The Silence of the Lambs (1991),4.0
+581,318,The Shawshank Redemption (1994),5.0
+581,356,Forrest Gump (1994),4.5
+581,527,Schindler's List (1993),5.0
+581,2571,The Matrix (1999),3.5
+581,2959,Fight Club (1999),4.5
+602,260,Star Wars: A New Hope (1977),5.0
+602,296,Pulp Fiction (1994),5.0
+602,318,The Shawshank Redemption (1994),5.0
+602,356,Forrest Gump (1994),3.0
+602,480,Jurassic Park (1993),4.0
+602,527,Schindler's List (1993),5.0
+602,593,The Silence of the Lambs (1991),5.0
+603,1,Toy Story (1995),4.0
+603,260,Star Wars: A New Hope (1977),4.0
+603,296,Pulp Fiction (1994),5.0
+603,356,Forrest Gump (1994),3.0
+603,527,Schindler's List (1993),3.0
+603,593,The Silence of the Lambs (1991),5.0
+603,2571,The Matrix (1999),5.0
+603,2959,Fight Club (1999),4.0
+609,1,Toy Story (1995),3.0
+609,296,Pulp Fiction (1994),4.0
+609,318,The Shawshank Redemption (1994),4.0
+609,356,Forrest Gump (1994),4.0
+609,480,Jurassic Park (1993),3.0

@@ -1,0 +1,28 @@
+--- a/index.qmd
++++ b/index.qmd
+@@ -14,6 +14,13 @@
+ 
+ ## Programming
+ 
+ - [Seven Machines, One Computer](notional-machines-slides/index.qmd) — one
+   lecture on the notional machine: the same job evaluated six times, from
+   machine code up to a Clojure logic engine, and what changes at each layer.
++
++## Machine Learning
++
++- [The Shape of a Guess](ml-slides/index.qmd) — one lecture surveying what a
++  model can predict: a number, a category, a group, a simpler picture, a
++  preference, the next thing — and why classification and generation turn out
++  to be the same distribution read in two directions.
+--- a/_quarto.yml
++++ b/_quarto.yml
+@@ -17,6 +17,9 @@
+       - text: Seven Machines
+         menu:
+           - notional-machines-slides/index.qmd
++      - text: Machine Learning
++        menu:
++          - ml-slides/index.qmd
+   search: true
+ 
+ format:
