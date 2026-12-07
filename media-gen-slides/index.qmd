@@ -742,17 +742,38 @@ two tiers, which is the lecture's point about soft boundaries.
 
 ## Inside Wan: text, an image, and 36 channels {.smaller}
 
-![](figs/fig-wan.svg){width="98%"}
+![](figs/fig-wan.svg){width="72%"}
 
-Text-plus-image-to-video adds two boxes: a **CLIP image encoder** for what the
-picture means, and a **3D VAE** that compresses time as well as space. The
-first frame becomes 16 channels, and a 4-channel mask says which channels are
-noise. That is the 36.
+| box | the name, expanded | what it does here |
+|---|---|---|
+| **umT5** | **T5** — "text-to-text transfer transformer", multilingual | reads the prompt; 5.7B parameters, 11.4 GB |
+| **CLIP ViT-H** | **CLIP** — "contrastive language-image pretraining" | reads the reference picture; 257 × 1280, 0.6 GB |
+| **DiT** | **diffusion transformer** | the 14B backbone, over 2 × 2 patches, 28.6 GB |
+| **3D VAE** | **variational autoencoder** | 8× smaller in space, 4× in time |
 
-At BF16 the graph is 40.2 GB. The published 20 GiB is the same graph with the
-transformer and the encoder at FP8: 14.3 + 5.7 + 0.3 = **20.2**.
+**36 channels** = 16 noise + 16 first frame + 4 mask. **Latent**: the compressed
+stand-in for pixels that the backbone works on. **BF16 / FP8**: two bytes / one
+byte a weight — the published 20 GiB is this graph at FP8 (14.3 + 5.7 + 0.3 =
+**20.2**).
 
 ::: {.notes}
+Read the table before the diagram: every word on it is one somebody in the
+room has seen and not been told.
+
+**T5** is a text encoder from 2019 whose whole idea was "every task is text in,
+text out"; the *u* is for multilingual. It is 5.7 billion parameters — four
+times the SDXL UNet — and it is the second biggest thing you download.
+
+**CLIP** is OpenAI's model trained to put an image and its caption in the same
+vector space, which is why it can be used as an image reader at all.
+
+**DiT** is the architecture: a UNet is convolutional, a diffusion transformer
+cuts the latent into patches and runs attention over them, which is why FLUX
+and Wan look like language models inside.
+
+**VAE** is the only box that ever sees actual pixels — or in Wan's case, actual
+frames. Everything else works in the latent.
+
 The 36 channels are the whole difference between text-to-video and
 image-to-video: 16 channels of noise, 16 channels of the encoded first frame,
 and 4 channels of mask that say which is which. The transformer is otherwise
