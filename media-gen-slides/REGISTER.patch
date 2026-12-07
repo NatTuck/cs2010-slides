@@ -1,0 +1,25 @@
+--- a/index.qmd
++++ b/index.qmd
+@@ -14,3 +14,10 @@
+ - [Seven Machines, One Computer](notional-machines-slides/index.qmd) — one
+   lecture on the notional machine: the same job evaluated six times, from
+   machine code up to a Clojure logic engine, and what changes at each layer.
++
++## Generative Media
++
++- [How Big a Computer Does This Need?](media-gen-slides/index.qmd) — one
++  lecture on what generative AI costs: four tiers of hardware, from a $50
++  board to an 8-GPU rack, the arithmetic that decides which one you need, and
++  the point where the problem stops being memory and becomes power.
+--- a/_quarto.yml
++++ b/_quarto.yml
+@@ -17,6 +17,9 @@
+       - text: Seven Machines
+         menu:
+           - notional-machines-slides/index.qmd
++      - text: Generative Media
++        menu:
++          - media-gen-slides/index.qmd
+   search: true
+ 
+ format:

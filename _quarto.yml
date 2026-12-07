@@ -17,6 +17,9 @@ website:
       - text: Seven Machines
         menu:
           - notional-machines-slides/index.qmd
+      - text: Generative Media
+        menu:
+          - media-gen-slides/index.qmd
   search: true
 
 format:

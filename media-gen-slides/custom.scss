@@ -1,0 +1,129 @@
+/*-- scss:defaults --*/
+
+// CS 2010 deck theme. Teal, so it reads as its own deck next to the boolean
+// deck's green, the data-analysis deck's rust and the ML deck's violet.
+$presentation-heading-color: #0f766e;
+$presentation-heading-font-weight: 700;
+$link-color: #0f766e;
+$code-block-font-size: 0.78em;
+
+/*-- scss:rules --*/
+
+// The fonts themselves live in assets/fonts.css, linked with `css:` in the
+// deck's YAML. See the comment at the top of that file for why.
+
+.reveal h1,
+.reveal h2,
+.reveal h3 {
+  text-transform: none;
+}
+
+.reveal .slide-number {
+  color: #0f766e;
+}
+
+.reveal .footer {
+  font-size: 0.5em;
+  color: #6b7280;
+}
+
+.reveal table {
+  font-size: 0.78em;
+}
+
+.reveal table th {
+  background: #f0fdfa;
+}
+
+.reveal table code {
+  background: none;
+  color: #0f766e;
+}
+
+.reveal p code,
+.reveal li code,
+.reveal td code {
+  color: #0f766e;
+  background: #ecfdf5;
+  padding: 0.04em 0.22em;
+  border-radius: 3px;
+}
+
+// A big number that anchors a finding slide.
+.reveal .bignum {
+  font-size: 2.4em;
+  font-weight: 700;
+  color: #0f766e;
+  text-align: center;
+  margin: 0.05em 0;
+}
+
+.reveal .bignum small {
+  display: block;
+  font-size: 0.36em;
+  font-weight: 400;
+  color: #6b7280;
+  letter-spacing: 0.02em;
+}
+
+// The rule, and the other one-line claims: plain text, centred, big.
+.reveal .formula {
+  text-align: center;
+  font-size: 1.3em;
+  margin: 0.7em 0;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #0f766e;
+}
+
+// The one sentence a slide exists to say.
+.reveal .claim {
+  text-align: center;
+  font-size: 1.25em;
+  margin: 0.7em 0;
+  color: #0f766e;
+  font-weight: 700;
+}
+
+// Part-header slides are a title, one line of orientation, and the ladder.
+.reveal h1 {
+  font-size: 2.0em;
+}
+
+.reveal .columns {
+  align-items: center;
+}
+
+.reveal .column p {
+  margin-bottom: 0.25em;
+}
+
+// Keep the code blocks from blowing up the slide.
+.reveal .column pre code,
+.reveal pre code {
+  font-size: 0.78em;
+  line-height: 1.32;
+}
+
+/* the beats, labelled at the top of a slide: the hardware, the model, the wall */
+.reveal .beat {
+  font-size: 0.5em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #14b8a6;
+  font-weight: 700;
+  margin: 0 0 0.4em 0;
+}
+
+/* definition callouts: a blockquote is how a term gets defined on a slide */
+.reveal blockquote {
+  border-left: 5px solid #5eead4;
+  background: #f0fdfa;
+  padding: 0.45em 0.8em;
+  margin: 0.8em 0 0.4em 0;
+  font-style: normal;
+  font-size: 0.86em;
+  color: #1f2937;
+  box-shadow: none;
+  width: auto;
+}

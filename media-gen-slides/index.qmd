@@ -1,0 +1,859 @@
+---
+title: "How Big a Computer Does This Need?"
+subtitle: "From a $50 board to an 8-GPU rack: what generative AI costs in memory, and then in power"
+author: "CS 2010 — Computing Fundamentals"
+date: today
+format:
+  revealjs:
+    theme: [default, custom.scss]
+    css: assets/fonts.css
+    html-math-method: plain
+    slide-number: true
+    incremental: false
+    controls: true
+    progress: true
+    hash: true
+    center: false
+    code-line-numbers: false
+    chalkboard: true
+    footer: "CS 2010 · How Big a Computer Does This Need?"
+    preview-links: auto
+    fig-align: center
+    width: 1280
+    height: 800
+    margin: 0.08
+---
+
+## One question, four answers {.smaller}
+
+The question is always the same: **how big a computer does this need?**
+
+There are four honest answers, and the model names are only the labels on them.
+
+| tier | memory | the model that defines it | what it proves |
+|---|---|---|---|
+| **potato** | under 1 GB | Piper TTS | speech is solved on a CPU |
+| **consumer card** | 8 to 16 GB | SDXL | image and music are interactive |
+| **workstation** | 24 to 48 GB | Wan 2.1 14B | video, at a resolution you can live with |
+| **server** | 100 GB and up | MiniMax H3 | the model is easy; the power is not |
+
+Every number in this lecture lives in one table in `figs/scaling.py`. The figures
+are drawn from it, and `make check-figs` fails if the arithmetic and the slides
+disagree.
+
+::: {.notes}
+This table is the contract for the whole lecture. Each rung gets the same
+treatment: the hardware, the model that defines it, the number, and the trick
+that makes it fit — or the wall it hits.
+
+Say the thesis out loud: the hardware follows from the size of the model and
+the number of bytes you give each weight. Everything else in this lecture is
+that sentence, applied four times.
+:::
+
+# Part 0 — The Rule
+
+## A model is a pile of numbers {.smaller}
+
+Every model in this lecture is a fixed pile of numbers called **weights**.
+Running it means holding them in memory and doing arithmetic on them.
+
+So the first question about a model is not how clever it is. It is **how many
+bytes it is**.
+
+| precision | bytes per weight | what it is |
+|---|---|---|
+| FP32 | 4 | the default in a textbook |
+| BF16 / FP16 | 2 | what almost everything ships in |
+| FP8 / INT8 | 1 | what fits on a consumer card |
+| NF4 | 0.5 | four bits, for the tightest squeeze |
+
+::: {.formula}
+bytes ≈ parameters × bytes per weight
+:::
+
+A 7-billion-parameter model is **14 GB** at BF16 and **7 GB** at FP8. That is
+the whole of this lecture's arithmetic, and it is napkin arithmetic on purpose.
+
+::: {.notes}
+Make them do one: a 70B model at 2 bytes is 140 GB, so it does not fit on any
+consumer card no matter how patient you are. That single fact explains most of
+what follows.
+
+The precision names will come back on nearly every slide. FP32 is what a
+textbook writes; nobody runs inference in it.
+:::
+
+## The same model, four sizes {.smaller}
+
+![](figs/fig-bytes.svg){width="88%"}
+
+Nothing about the model changed — only how many bytes each number gets. That
+is what **quantization** means, and it is the cheapest way to move a model down
+a tier.
+
+::: {.notes}
+Four copies of the same 14-billion-parameter model, differing only in storage.
+The top bar is the textbook; the bottom bar is what people actually ship.
+
+Point at the bottom bar: a 14B model at NF4 is 7 GB, which is a consumer card.
+Quantization is not a different model. It is the same model with a smaller
+number of bytes per number.
+:::
+
+## Weights are the floor, not the total {.smaller}
+
+![](figs/fig-floor.svg){width="86%"}
+
+The weights are what the parameters cost. Everything else — the text encoder,
+the VAE, the decoder, and above all the **activations** of the thing being
+generated — is the working set.
+
+Video's working set is enormous because it grows with **frames × pixels**, not
+with the model. That is why one model in this lecture appears twice, with
+footprints three times apart.
+
+::: {.notes}
+This is the slide that stops the "divide the parameters by the bytes and you
+are done" answer from being quite right.
+
+HunyuanVideo is 26 GB of weights and 60 to 80 GB of 720p. The model is under
+half the bill; the video is the rest. Keep that ratio in mind for Part III.
+
+The MiniMax H3 row is the same lesson at server scale: 33B parameters is 66 GB,
+and the reference deployment needs 108.
+:::
+
+## Four tiers, one axis {.smaller}
+
+![](figs/fig-tiers.svg){width="100%"}
+
+The rest of the lecture walks up this axis. At each rung: the hardware, the
+model that defines it, the number, and the trick that makes it fit — or the
+wall it hits.
+
+::: {.notes}
+The gaps between the bands are real: nothing is sold at 2 GB or at 60 GB. Two
+models in this lecture land in those gaps, and that is a fact about the market,
+not about the models.
+
+The ladder reappears at the start of each part with the current rung lit, so
+the audience always knows where it is.
+:::
+
+# Part I — The Potato
+
+A single-board computer with no GPU: **under a gigabyte** of memory, and the
+whole model has to live inside it.
+
+![](figs/fig-tier-1.svg){width="92%"}
+
+::: {.notes}
+This tier exists to make a point about scale before we meet any big numbers:
+speech is a solved problem on a fifty-dollar board.
+
+Everything here runs on a CPU. Nothing here needs a fan.
+:::
+
+## A computer with no GPU {.smaller}
+
+<div class="beat">The hardware</div>
+
+A $50 single-board computer — a Raspberry Pi 3B+ or 4, an ARM or small x86
+CPU, no discrete GPU, **under 1 GB** of usable memory.
+
+Apply the rule:
+
+- 1 GB at 2 bytes a weight is **500 million parameters**.
+- 1 GB at 0.5 bytes a weight is **2 billion parameters**.
+
+That is the entire budget. What fits inside it is speech and short audio.
+
+::: {.notes}
+Have them do the division themselves: a gigabyte divided by two bytes is five
+hundred million. It is a small number of parameters, and the rest of the
+lecture is about what people do to get more.
+
+Note that the memory is shared with the operating system. "Under a gigabyte"
+means the model gets a fraction of it.
+:::
+
+## Piper reads a sentence in real time {.smaller}
+
+<div class="beat">The model</div>
+
+::: {.columns}
+::: {.column width="55%"}
+The ONNX model is **60 MB**. While it speaks it uses about **200 MB** of RAM.
+
+On a Raspberry Pi 3B+ the synthesis-only real-time factor is **0.982**. On a
+Pi 4, a short phrase takes about **200 ms**.
+
+> **Real-time factor** is seconds of computation per second of audio. Below 1
+> is faster than real time.
+
+0.982 is not a compromise. A board that speaks a sentence in the time it takes
+to say it is a board that works.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">60 MB<small>the whole model</small></div>
+<div class="bignum">0.98<small>real-time factor, Pi 3B+</small></div>
+:::
+:::
+
+::: {.notes}
+The real-time factor is the number to dwell on, because it is the right way to
+measure a speech model: not tokens a second, but seconds per second of audio.
+
+0.982 means it is very slightly slower than real time on a 2018-era board. A
+sentence of ten seconds takes ten and a bit. Nobody notices.
+:::
+
+## Soprano is 80 million parameters and 20× real time {.smaller}
+
+<div class="beat">The model</div>
+
+| model | size | speed | notes |
+|---|---|---|---|
+| **Piper TTS** | 60 MB | RTF 0.982 on a Pi 3B+ | about 200 ms per phrase on a Pi 4 |
+| **Soprano TTS** | 80M parameters, under 1 GB | **20× real time on a CPU** | 2000× on a GPU, under 15 ms |
+| **Stable Audio Small** | CPU-capable | no GPU at all | the Small and Small-SFX variants |
+
+On a GPU Soprano is a hundred times faster. The point is that it does not need
+one.
+
+::: {.notes}
+The last row is the interesting one for the audience: Stable Audio ships
+variants that are explicitly meant to run without a graphics card.
+
+The pattern for the whole tier: the model is small enough that the CPU is not
+the bottleneck. Speed comes from having little to do, not from having a big
+chip.
+:::
+
+## What a potato cannot do {.smaller}
+
+<div class="beat">The wall</div>
+
+::: {.columns}
+::: {.column width="55%"}
+SDXL's checkpoint is **6.9 GB**. The board has **1 GB**.
+
+The model is seven times too big before anything else is in the room — before
+the text encoder, before the VAE, before the first pixel.
+
+This is not a matter of patience. A model that does not fit does not run, and
+waiting does not help.
+
+There are only two ways down: **fewer bytes** per weight, or **fewer bytes in
+memory at once**. The rest of this lecture is those two ideas, at four scales.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">7×<small>too big, before anything else</small></div>
+:::
+:::
+
+::: {.notes}
+This is the first wall, and it is the simplest: the memory does not exist.
+
+The two escapes are the two dials the rest of the lecture turns. Quantization
+changes the bytes a weight takes; streaming changes how many of them are in
+memory at one moment.
+:::
+
+## The potato's lesson {.smaller}
+
+<div class="claim">Small is not worse. It is smaller.</div>
+
+Piper at 60 MB is a finished product. SDXL at 6.9 GB is a different job.
+
+The right question is never "which model is best". It is **which model is best
+for the machine you have**.
+
+::: {.notes}
+Students arrive believing that the biggest model is the best model and that
+hardware is a detail. This slide is the correction.
+
+Every tier in this lecture is somebody answering that question for a different
+machine. None of the answers is wrong.
+:::
+
+# Part II — The Consumer Card
+
+One graphics card, **8 to 16 GB**. This is where most local generative AI
+actually happens.
+
+![](figs/fig-tier-2.svg){width="92%"}
+
+::: {.notes}
+The tier that matters most to the audience, because it is the one they can
+afford.
+
+Everything in this part fits on a card you can buy for the price of a games
+console.
+:::
+
+## The 8 GB card is the entry ticket {.smaller}
+
+<div class="beat">The hardware</div>
+
+One consumer card: an RTX 4060 with 8 GB, a 4070 with 12, a 4080 with 16.
+
+Apply the rule again:
+
+- 8 GB at 2 bytes a weight is **4 billion parameters**.
+- 8 GB at 1 byte a weight is **8 billion**.
+- 8 GB at 0.5 bytes a weight is **16 billion**.
+
+Every image model in this lecture fits that budget at some precision. That is
+why generative media became ordinary.
+
+::: {.notes}
+The same division as the potato, with a bigger number, and suddenly the answer
+is interesting: eight billion parameters is enough for a very good image model.
+
+The quantization ladder is what turns an 8 GB card from "too small" into
+"enough".
+:::
+
+## SDXL wants 12 GB and will take 8 {.smaller}
+
+<div class="beat">The model</div>
+
+::: {.columns}
+::: {.column width="55%"}
+The FP16 checkpoint is **6.9 GB**. The card needs **8 GB** to run it and
+**12 GB** to be comfortable. Native output is 1024 × 1024.
+
+That leaves **1.1 GB** of headroom on an 8 GB card — less than the decoder's
+spike at the end of a generation.
+
+So you borrow memory: **attention slicing** returns about **1.5 GB**, and
+**VAE slicing** stops the decoder from asking for all of it at once.
+
+The older SD 1.5 is the same story with more room: 8 GB with slicing, 4 GB with
+everything offloaded.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">1.1 GB<small>headroom on an 8 GB card</small></div>
+<div class="bignum">1.5 GB<small>returned by attention slicing</small></div>
+:::
+:::
+
+::: {.notes}
+This is the first time the deck shows a model being made to fit rather than
+being big enough.
+
+The VAE spike is the classic surprise: generation runs fine for twenty seconds
+and then fails at the end, when the decoder asks for its memory all at once.
+VAE slicing is the fix, and it is one line of code.
+:::
+
+## FLUX is the same model twice {.smaller}
+
+<div class="beat">The model</div>
+
+![](figs/fig-quant.svg){width="92%"}
+
+FLUX.1 needs **24 GB** at FP16 and **12 GB** at FP8 or GGUF. The notes call the
+visible quality difference minimal.
+
+This is Part 0's arithmetic done to a real model: half the bytes a weight, half
+the memory, same weights.
+
+::: {.notes}
+The clearest demonstration in the lecture that quantization is a storage
+decision, not a model decision.
+
+The 12 GB version runs on a card that the 24 GB version does not fit on at all.
+Nothing about the picture changed except how many bytes each number gets.
+:::
+
+## What quantization costs {.smaller}
+
+<div class="beat">Where it stops helping</div>
+
+- **Quality.** Eight bits is usually invisible. Four bits is where you start to
+  see it on some models.
+- **Speed.** Dequantizing is work, and somebody has to do it.
+- **It is not automatic.** The Z-Image authors recommend *against* FP8 for their
+  model, and stream layers from the CPU instead.
+
+The choice is not "quantize or not". It is which dial you turn, and what you pay
+for turning it.
+
+::: {.notes}
+Z-Image is the useful counterexample: a model designed for 8 GB that says no to
+quantization and does the streaming instead.
+
+That is the shape of every decision in this lecture. There is no free memory;
+there is only which cost you would rather pay.
+:::
+
+## Music and audio fit in the gaps {.smaller}
+
+<div class="beat">The model</div>
+
+| model | memory | what it is |
+|---|---|---|
+| **MusicGen small** | 2 GB | FP16 |
+| **MusicGen medium** | 4 GB | FP16 |
+| **Stable Audio 3 Medium** | 6.5 GB | 1.4B parameters, peak |
+| **ACE-Step 2B Turbo** | 8 to 16 GB | depends on whether the planner is loaded |
+| **MusicGen 3.3B** | 16 GB+ | the first one that wants the whole card |
+
+Audio is cheap because the output is small. A waveform is one signal; a frame is
+a picture, and a clip is a hundred pictures.
+
+::: {.notes}
+The music column is where the 8 GB card looks generous, and it is worth saying
+why: one-dimensional output.
+
+Note that MusicGen 3.3B is the first model in the lecture that wants the whole
+card rather than a corner of it.
+:::
+
+## The three knobs, in code {.smaller}
+
+<div class="beat">The method</div>
+
+::: {.columns}
+::: {.column width="58%"}
+```python
+import torch
+from diffusers import StableDiffusionXLPipeline
+
+pipe = StableDiffusionXLPipeline.from_pretrained(
+    "stabilityai/stable-diffusion-xl-base-1.0",
+    torch_dtype=torch.float16,      # 2 bytes a weight, not 4
+).to("cuda")
+
+pipe.enable_attention_slicing()     # about 1.5 GB back
+pipe.enable_vae_slicing()           # stop the decoder spike
+pipe.enable_model_cpu_offload()     # the big one, and the slow one
+```
+:::
+
+::: {.column width="42%"}
+Each line is a dial.
+
+They are in the order you reach for them: the cheapest first, the slowest last.
+
+`torch.cuda.empty_cache()` between runs stops fragmentation from causing the
+next one to fail.
+:::
+:::
+
+::: {.notes}
+This is the whole of memory management on a consumer card, in six lines.
+
+The order matters: slicing costs a little speed, offloading costs a lot. You
+only turn the expensive dial when the cheap one was not enough.
+:::
+
+## The consumer wall {.smaller}
+
+<div class="beat">The wall</div>
+
+16 GB buys **image and music at interactive speed**. You generate, look, change
+the prompt, generate again.
+
+Video starts here — Wan 2.1's 1.3B model officially wants **8.19 GB** — but at
+**480p, five seconds**, and minutes per clip.
+
+The card runs it. You will not enjoy iterating on it.
+
+::: {.notes}
+The distinction to draw is iteration speed, not capability. A card that takes
+twenty seconds per image is a tool; one that takes five minutes per clip is a
+demonstration.
+
+That gap is what the next tier buys, and it is why the workstation tier exists.
+:::
+
+# Part III — The Workstation
+
+**24 to 48 GB** in one card: enough to run a video model without extreme
+measures.
+
+![](figs/fig-tier-3.svg){width="92%"}
+
+::: {.notes}
+The quiet tier. Nobody buys this for a laptop; it is the first tier that is
+honestly about video.
+
+The definition to keep: it is the rung where a video model runs without
+quantizing it into something you would not show anyone.
+:::
+
+## 24 to 48 GB: the card that runs video {.smaller}
+
+<div class="beat">The hardware</div>
+
+One big card: an RTX 4090 with **24 GB**, or a professional A6000 or L40S with
+**48 GB**.
+
+- 24 GB at 2 bytes a weight is **12 billion parameters**.
+- 48 GB at 2 bytes a weight is **24 billion**.
+
+The tier is defined by video: the first models that produce something you would
+show someone.
+
+::: {.notes}
+Same arithmetic, one more rung. The cards are not magic; they are the same
+silicon with more memory attached.
+
+What changes at this tier is that the working set, not the weights, starts to
+be the thing you plan around.
+:::
+
+## Wan 2.1 14B fits a 24 GB card {.smaller}
+
+<div class="beat">The model</div>
+
+::: {.columns}
+::: {.column width="55%"}
+A 14-billion-parameter video model on a single 24 GB card, at **20 GiB**.
+
+It fits because of **VAE tiling**: the video is decoded in pieces instead of
+all at once, so the decoder never needs the whole clip in memory.
+
+A 1.3B variant exists too, and it is the one that fits an 8 GB card — at 480p,
+and slowly.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">20 GiB<small>on a 24 GB card, with tiling</small></div>
+:::
+:::
+
+::: {.notes}
+Tiling is the first trick in the lecture that is not about precision. It does
+not change the model at all; it changes the order in which the model is
+computed.
+
+The 1.3B variant is worth mentioning because it shows the same family spanning
+two tiers, which is the lecture's point about soft boundaries.
+:::
+
+## Why video costs more than its weights {.smaller}
+
+<div class="beat">Why this method?</div>
+
+A five-second clip at 24 frames a second is **120 frames**.
+
+Each frame is an image's worth of work, and the model has to keep enough of them
+in memory at once to keep the motion consistent between them.
+
+So the bill is not the model. It is **the clip**: frames × pixels, plus the
+attention that ties the frames together.
+
+::: {.notes}
+This is the slide that explains the gap on the "weights are a floor" chart.
+
+Text and images have a working set you can ignore next to the weights. Video
+does not: the working set is the same order as the model, and it grows with
+what you asked for.
+:::
+
+## HunyuanVideo: 26 GB of weights, 60 to 80 GB of 720p {.smaller}
+
+<div class="beat">The model</div>
+
+![](figs/fig-video.svg){width="88%"}
+
+13B parameters is **26 GB** of weights. Unquantized at 720p the model wants
+**60 to 80 GB**.
+
+The model is under half the bill; the video is the rest. The dashed lines are
+the card sizes you can buy.
+
+::: {.notes}
+The chart to point at: every clip crosses the next wall, and two of these
+footprints fit in no single card at all.
+
+That is why HunyuanVideo is the model people quantize and tile rather than the
+one they run as shipped.
+:::
+
+## Tiling and offload stop being tricks {.smaller}
+
+<div class="beat">The method</div>
+
+At this tier you do not fit the model. You **compute it in pieces and move the
+pieces**.
+
+- **VAE temporal tiling** — decode the clip a few frames at a time.
+- **Layer offload** — keep some of the model on the CPU and swap it in.
+- **Sequence parallelism** — split one generation across several GPUs.
+
+Offloading is not an optimization you add at the end. At this tier it is how the
+model runs.
+
+::: {.notes}
+The shift in this slide is conceptual: on a consumer card, offloading is a
+workaround. Here it is the architecture.
+
+Once you accept that, the server tier stops being a bigger version of this one
+and becomes a different problem.
+:::
+
+# Part IV — The Server
+
+**A hundred gigabytes and up**, usually across eight GPUs. The model stops being
+the hard part.
+
+![](figs/fig-tier-4.svg){width="92%"}
+
+::: {.notes}
+The last tier, and the only one where the interesting number is not measured in
+bytes.
+
+Warn them that the register changes here: we start talking about watts.
+:::
+
+## One model, eight GPUs {.smaller}
+
+<div class="beat">The hardware</div>
+
+::: {.columns}
+::: {.column width="55%"}
+A node of datacentre GPUs: eight H100s, or eight B200s.
+
+- 8 × 80 GB = **640 GB**.
+- 8 × 192 GB = **1.5 TB**.
+
+At this point memory is not the binding constraint. Something else is.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">1.5 TB<small>eight B200s, one node</small></div>
+:::
+:::
+
+::: {.notes}
+The jump from 48 GB to 1.5 TB is bigger than every previous jump in the
+lecture combined.
+
+Ask them what they would do with thirty times the memory of the model they want
+to run. The answer is in the next few slides: throughput, and the working set.
+:::
+
+## MiniMax H3: 108 GB for video and sound {.smaller}
+
+<div class="beat">The model</div>
+
+33B parameters is **66 GB** of weights. The reference deployment needs about
+**108 GB** — a video-and-audio pipeline is more than its transformer.
+
+It runs on **8 × B200** on one node, generates 768p video and stereo audio
+together, and near-real-time inference is the goal.
+
+The node has 1.5 TB and the model is 108 GB: **7%**. The rest is working set and
+throughput.
+
+::: {.notes}
+The 42 GB between the weights and the footprint is the "weights are a floor"
+lesson at the top of the ladder: encoders, decoders, and the working set of a
+video.
+
+Seven per cent is the number that makes the turn: the model is no longer what
+you are buying the computer for.
+:::
+
+## PhobosStream: 19.5 GB through 1.25 GB {.smaller}
+
+<div class="beat">The trick</div>
+
+::: {.columns}
+::: {.column width="55%"}
+The Wan 2.1 pipeline is **19.5 GB** at BF16. Streamed, its peak is **1.25 GB**.
+
+That is **93.6% less memory** for the same model.
+
+It proves the extreme end of the offload dial: a server-class video model can
+run on a consumer card. The price is throughput and complexity — you have traded
+the card for the clock.
+:::
+
+::: {.column width="45%"}
+<div class="bignum">93.6%<small>less memory, same model</small></div>
+:::
+:::
+
+::: {.notes}
+The mirror image of quantization: instead of storing each weight in fewer
+bytes, store almost none of them and fetch each one just before it is used.
+
+It works, and it is why the phrase "does it fit" is softer than it sounds. But
+a model streamed through 1.25 GB runs at the speed of the thing doing the
+streaming.
+:::
+
+## The turn: the model stops being the hard part {.smaller}
+
+<div class="beat">The turn</div>
+
+<div class="claim">The model is no longer the hard part.</div>
+
+At the server tier the question stops being "does it fit" and becomes **power,
+cooling, interconnect and orchestration**.
+
+The 108 GB model is a rounding error next to 1.5 TB of memory and 82 kW of rack.
+
+::: {.notes}
+This is the hinge of the lecture. Everything so far has been about bytes;
+everything left is about watts.
+
+The engineering effort at this tier goes into power delivery, thermal density
+and keeping eight GPUs busy — not into making the model smaller.
+:::
+
+## The bill arrives as kilowatts {.smaller}
+
+<div class="beat">The wall</div>
+
+![](figs/fig-power.svg){width="94%"}
+
+A DGX H100 draws up to **10.2 kW**. Eight of them is **82 kW**.
+
+An average American house draws about **1.2 kW**, so the rack is roughly **68
+houses** worth of power, in one cabinet.
+
+::: {.notes}
+The house comparison is the one that lands: a single rack draws what a street
+draws.
+
+And unlike a house, it draws it continuously, in a room, with the heat staying
+in the room.
+:::
+
+## The number on the label is not the number you get {.smaller}
+
+<div class="beat">The wall</div>
+
+| what | rating | watts |
+|---|---|---|
+| a 15 A wall socket at 120 V | 15 A | **1.8 kW** |
+| the same circuit, continuous | 80% rule | **1.44 kW** |
+| a C19 cord at 230 V | 16 A | **3.68 kW** |
+| a 208 V feed at 30 A | 30 A | **6.24 kW** |
+
+So a 10.2 kW node needs **three** C19 cords, and the question at the rack is
+**inrush** — eight GPUs ramping at once — not the nominal voltage. A datacentre
+PDU is specified over a band, 200 to 240 V; 209 V sits inside it.
+
+::: {.notes}
+The 80% rule is the one students have never heard: a branch circuit is rated
+for 80% of its current continuously, so the socket in the wall is 1.8 kW and
+the number you can actually use is 1.44.
+
+This is where the power story stops being arithmetic and becomes procurement:
+connector ratings, branch circuits, and whether the breaker holds when all
+eight cards ramp together.
+:::
+
+# Wrap
+
+## The four tiers again {.smaller}
+
+| tier | memory | the model | what it proves |
+|---|---|---|---|
+| **potato** | under 1 GB | Piper TTS | speech is a solved problem on a CPU |
+| **consumer card** | 8 to 16 GB | SDXL | image and music are interactive on one card |
+| **workstation** | 24 to 48 GB | Wan 2.1 14B | video becomes possible, tightly constrained |
+| **server** | 100 GB and up | MiniMax H3 | the bottleneck moves to power and cooling |
+
+Every tier is the same arithmetic — **parameters × bytes** — plus a decision
+about what to spill.
+
+::: {.notes}
+Same table as slide one, and the audience should now be able to defend every
+cell.
+
+The last line is the lecture in one sentence: the arithmetic is fixed, and the
+tier is which cost you chose to pay.
+:::
+
+## Every model in this lecture on one axis {.smaller}
+
+![](figs/fig-all.svg){width="88%"}
+
+The dots climb with the **modality**, not with how clever the model is. Speech
+fits on a potato; video does not fit on a workstation.
+
+::: {.notes}
+The picture to remember. Sixteen models, four modalities, one axis.
+
+Point out the two dots in the gaps: HunyuanVideo at 60 to 80 GB and Wan at 5
+seconds of 720p. No single card holds them, and that is the market's shape, not
+a quirk of those two models.
+:::
+
+## Three dials {.smaller}
+
+::: {.columns}
+::: {.column width="33%"}
+**Precision**
+
+4 bytes → 2 → 1 → 0.5
+
+FLUX: 24 GB → 12 GB.
+
+Same model, fewer bytes a weight.
+:::
+
+::: {.column width="33%"}
+**Offload**
+
+nothing → slicing → tiling → streaming
+
+PhobosStream: 19.5 GB → 1.25 GB.
+
+Same model, fewer bytes resident.
+:::
+
+::: {.column width="33%"}
+**Infrastructure**
+
+a socket → a rack
+
+1.44 kW → 82 kW.
+
+Same model, more of everything else.
+:::
+:::
+
+Moving a model down a tier means turning one of these dials. Turning all three
+is how a 108 GB model runs on a 1.25 GB card.
+
+::: {.notes}
+The summary slide that is actually useful a week later.
+
+The third dial is not a software trick, and that is the point: below the
+workstation tier, the constraint is memory; above it, the constraint is power.
+:::
+
+## Same code, different bytes {.smaller}
+
+```python
+pipe = Pipeline.from_pretrained(name, torch_dtype=torch.float16).to("cuda")
+```
+
+The PyTorch is identical on a single-board computer and on a B200. What changes
+is **precision**, what you are willing to **spill**, and what you can **plug
+in**.
+
+<div class="claim">A model is a pile of numbers. The only questions are where
+you keep them, and what you can afford to feed them.</div>
+
+::: {.notes}
+Close on the sentence, not the code. The model is the same artefact at every
+scale; the engineering is in the memory and the power.
+
+If they remember one thing: the tier is a decision about which cost to pay, and
+the arithmetic that decides it fits on a napkin.
+:::
