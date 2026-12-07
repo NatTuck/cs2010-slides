@@ -473,17 +473,62 @@ and then fails at the end, when the decoder asks for its memory all at once.
 VAE slicing is the fix, and it is one line of code.
 :::
 
+## What one denoising step does {.smaller}
+
+![](figs/fig-denoise.svg){width="96%"}
+
+The model is never asked to draw the picture. It is asked one question, thirty
+times: **given this noisy latent, the step number and the prompt, what noise is
+in it?**
+
+- **in** — the latent (4 × 128 × 128), the prompt as 77 × 2048 vectors, and the
+  step number as a single scalar
+- **out** — a prediction the same shape as the latent: the model's guess at the
+  noise it was just handed
+- **then** — the *scheduler* subtracts that guess, scaled by a step size that
+  shrinks as the loop runs. Feed the result back in.
+
+Thirty steps is thirty subtractions. The step size is the dial: more steps
+means smaller steps, which costs linearly and stops helping past a few dozen.
+
+::: {.notes}
+This is the slide the whole of Part III needs, because everything else in the
+lecture is about the memory this loop takes.
+
+Say the loop out loud three times with the audience: noisy latent in, noise
+prediction out, scheduler takes a step, latent goes back in. The model never
+sees a picture — it only ever answers a question about noise. That is why it
+can be trained on photographs and then used on anything.
+
+The "why a UNet" question: it walks down to 1/8 resolution and back up with
+skip connections, so the deep path sees the layout of the whole image while
+the skips keep the detail. That is a memory shape as much as a modelling
+choice: the feature maps at full resolution are the largest thing in the step.
+
+The scheduler is the one object you swap in the `diffusers` library — Euler,
+UniPC and DPMSolver all do the same job with different step rules, and the
+weights do not change. That is why "30 steps" is a property of the sampler as
+much as of the model.
+
+The figure is a schematic, not output: a synthetic image under a shrinking
+blanket of noise. Say so, or someone will ask which model made it.
+:::
+
 ## Inside SDXL: two readers and a loop {.smaller}
 
 ![](figs/fig-sdxl.svg){width="98%"}
 
-The 6.94 GB is **5.14 UNet + 1.39 bigG + 0.25 CLIP-L + 0.17 VAE**. Two text
-encoders because they are good at different things — one at adjectives, the
-other at composition — and their outputs are concatenated into 2048 numbers
-per token.
+Two text encoders, because one prompt embedding is not enough. CLIP ViT-L
+gives 768 numbers per token, from caption data. OpenCLIP bigG gives 1280, from
+a much larger and noisier set. Concatenated, that is **2048 numbers per token
+for 77 tokens** — the whole of what the UNet ever knows about your sentence.
 
-Then 30 Euler steps, each run twice: once with the prompt and once with an
-empty one. The VAE turns a 4 × 128 × 128 latent into 1024 × 1024 pixels.
+The 6.94 GB is **5.14 UNet + 1.39 bigG + 0.25 CLIP-L + 0.17 VAE**. Three
+quarters of the checkpoint is the thing that runs sixty times; the decoder that
+produces the pixels is **2%** of it.
+
+So the loop above costs: 30 steps × 2 passes × 5.14 GB of weights, read from
+memory every pass. The prompt is read once.
 
 ::: {.notes}
 The accounting is the point: the model people call "SDXL" is 3.5 billion
@@ -507,15 +552,18 @@ why VAE slicing exists.
 
 ![](figs/fig-quant.svg){width="92%"}
 
-FLUX.1 needs **24 GB** at FP16 and **12 GB** at FP8 or GGUF. The notes call the
-visible quality difference minimal.
+FLUX.1 needs **24 GB** at FP16 and **12 GB** at FP8 or GGUF, and the visible
+quality difference is small. Those are the transformer's numbers: add the 9.5
+GB T5 encoder and the pipeline is 33.7 GB, which is why a 24 GB card runs it
+with the encoder at FP8 or on the CPU.
 
-This is Part 0's arithmetic done to a real model: half the bytes a weight, half
-the memory, same weights.
+But FLUX is not only a smaller SDXL. It is a **transformer over patches**
+instead of a UNet over pixels, and it predicts a **velocity along a straight
+path** from noise to image rather than the noise itself. Straight paths are
+easier to integrate, so 28 steps is enough — and its guidance is distilled
+into the weights, so there is no empty prompt and **no second pass**.
 
-Those are the transformer's numbers. Add the 9.5 GB T5 encoder and the pipeline
-is 33.7 GB — which is why a 24 GB card runs it with the encoder at FP8 or on
-the CPU.
+Bigger model, cheaper loop: 24 GB of weights and half the passes of SDXL.
 
 ::: {.notes}
 The clearest demonstration in the lecture that quantization is a storage

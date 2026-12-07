@@ -60,7 +60,7 @@ as size — which is exactly the dial Part III turns.
 
 ## Layout
 
-- `index.qmd` — the deck (Quarto revealjs, 40 content slides plus 7 part
+- `index.qmd` — the deck (Quarto revealjs, 41 content slides plus 7 part
   headers).
 - `custom.scss` — the teal theme, plus `.bignum`, `.formula`, `.claim`, `.beat`.
 - `assets/fonts/` — the bundled fonts, so the deck needs no network.
@@ -70,7 +70,7 @@ as size — which is exactly the dial Part III turns.
   pipeline, its role, its size at BF16, and the published requirement it is
   quoted against). The derived values (weights at BF16, the gaps, the
   percentages, the kW sums, the FP8 totals) are computed here, not typed.
-- `figs/makefigs.py` — generates all 16 SVGs from that table: the precision
+- `figs/makefigs.py` — generates all 17 SVGs from that table: the precision
   ladder, the weights-versus-requirement bars, the FLUX card pair, the tier
   ladder (one variant per rung, for the part headers), the video wall, the power
   ladder, the one-axis chart of every model in the lecture, and the five

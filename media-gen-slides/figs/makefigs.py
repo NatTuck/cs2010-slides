@@ -672,6 +672,67 @@ def fig_wan():
     save(fig, "fig-wan.svg")
 
 
+
+# =====================================================================
+# FIG 13 -- what one denoising step actually does.  A synthetic image
+# under a shrinking blanket of noise; the noise curve below is the
+# schedule the scheduler walks.
+# =====================================================================
+
+def fig_denoise():
+    rng = np.random.default_rng(2010)
+    n = 44
+    yy, xx = np.mgrid[0:n, 0:n] / (n - 1.0)
+    base = np.stack([0.15 + 0.75 * xx,
+                     0.25 + 0.45 * (1 - yy),
+                     0.55 + 0.35 * np.sin(3.0 * xx)], axis=-1)
+    base = np.clip(base, 0, 1)
+    blob = ((xx - 0.62) ** 2 + (yy - 0.38) ** 2) < 0.045
+    base[blob] = np.array([0.98, 0.86, 0.35])
+
+    noise = np.clip(0.5 + rng.normal(0.0, 0.22, base.shape), 0, 1)
+    steps = [0, 10, 20, 30]
+    alphas = [1.0, 0.62, 0.28, 0.0]
+
+    fig = plt.figure(figsize=(12.0, 4.6))
+    gs = fig.add_gridspec(2, 4, height_ratios=[1.9, 1.0],
+                          hspace=0.55, wspace=0.10)
+
+    for i, (st, a) in enumerate(zip(steps, alphas)):
+        ax = fig.add_subplot(gs[0, i])
+        ax.imshow(np.clip(a * noise + (1 - a) * base, 0, 1))
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for side in ax.spines.values():
+            side.set_color(RULE)
+            side.set_linewidth(1.2)
+        ax.set_xlabel("step 0: noise" if st == 0 else
+                      ("step %d: image" % st if a == 0.0 else "step %d" % st),
+                      fontsize=12, color=INK, labelpad=6)
+
+    ax2 = fig.add_subplot(gs[1, :])
+    t = np.arange(0, 31)
+    sigma = (1.0 - t / 30.0) ** 1.5
+    ax2.plot(t, sigma, color=TEAL, lw=2.4, zorder=3)
+    for st, a in zip(steps, alphas):
+        ax2.plot([st], [(1.0 - st / 30.0) ** 1.5], "o", color=ROSE, ms=8,
+                 zorder=4)
+    ax2.set_xlim(-1, 31)
+    ax2.set_ylim(-0.04, 1.08)
+    ax2.set_yticks([0, 1])
+    ax2.set_yticklabels(["none", "all"], fontsize=11, color=GRAY)
+    ax2.set_ylabel("noise left", fontsize=12, color=GRAY)
+    ax2.set_xlabel("denoising step", fontsize=12, color=GRAY)
+    ax2.text(19.0, 0.80, "the scheduler's step size shrinks as the loop runs",
+             fontsize=12, color=TEAL_DARK, ha="center", va="center",
+             style="italic")
+    style(ax2)
+
+    fig.text(0.995, 0.005, "schematic: a synthetic image, not a model's output",
+             ha="right", va="bottom", fontsize=10, color=GRAY, style="italic")
+    save(fig, "fig-denoise.svg")
+
+
 def main():
     fig_bytes()
     fig_floor()
@@ -687,6 +748,7 @@ def main():
     fig_piper()
     fig_sdxl()
     fig_wan()
+    fig_denoise()
 
 
 if __name__ == "__main__":
