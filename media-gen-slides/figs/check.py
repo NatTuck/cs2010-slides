@@ -123,6 +123,74 @@ def main():
             claim("%-26s card %g GB in %s" % (m["name"], m["card"], m["tier"]),
                   lo <= m["card"] <= hi, "band %g-%g" % (lo, hi))
 
+
+    print("\n== inside the pipeline ==")
+    check("SDXL: the four fp16 files add up to the checkpoint",
+          sc.PIPELINE_BY_KEY["sdxl"]["total_gb"], 6.937, tol=0.005)
+    check("SDXL: checkpoint quoted on the slide",
+          sc.MODEL_BY_NAME["SDXL"]["low"], 6.9, tol=0.05)
+    check("SDXL: conditioning dim is 768 + 1280", sc.SDXL_SHAPES["cond_dim"],
+          2048)
+    check("SDXL: a 1024 px image is a 128 px latent",
+          sc.SDXL_SHAPES["latent"], 128)
+    check("Wan: 36 channels is 16 + 16 + 4", sc.WAN_SHAPES["in_channels_i2v"],
+          36)
+    check("Wan: 81 frames are 21 latent frames",
+          sc.WAN_SHAPES["latent_frames"], 21)
+    check("Wan: 480p is a 60 x 104 latent",
+          sc.WAN_SHAPES["latent_height"] * sc.WAN_SHAPES["latent_width"], 6240)
+
+    print("\n== the rule, applied to the files ==")
+    for key, role in (("wan14b", "backbone"), ("wan13b", "backbone"),
+                      ("flux", "backbone"), ("h3", "backbone")):
+        p = sc.PIPELINE_BY_KEY[key]
+        want = sum(c["params_b"] for c in p["components"]
+                   if c["role"] == role and c.get("params_b")
+                   and not c.get("variant_only")) * 2.0
+        got = sum(c["gb"] for c in p["components"]
+                  if c["role"] == role and not c.get("variant_only"))
+        check("%s: %s is parameters x 2 bytes" % (key, role), got, want,
+              tol=max(0.35, want * 0.02))
+
+    print("\n== fp32 files, halved ==")
+    for p in sc.PIPELINES:
+        for c in p["components"]:
+            if c.get("src_gb"):
+                check("%s: %s halved" % (p["key"], c["name"]),
+                      c["gb"], c["src_gb"] / 2.0, tol=0.005)
+
+    print("\n== which published number is the whole graph ==")
+    for r in sc.REQUIREMENTS:
+        p = sc.PIPELINE_BY_KEY[r["key"]]
+        fits = p["total_gb"] <= r["published"] * 1.001
+        claim("%-8s %6.2f GB of graph vs %6.2f published"
+              % (r["key"], p["total_gb"], r["published"]),
+              fits == (r["key"] == "sdxl"),
+              "BF16 fits" if fits else "needs a quantized box")
+
+    print("\n== the quantization that makes the number true ==")
+    check("FLUX: the transformer at FP8 is the quoted 12 GB",
+          sc.at_precision(sc.PIPELINE_BY_KEY["flux"]["backbone_gb"], 1.0),
+          sc.FLUX["fp8"], tol=0.1)
+    check("Wan 1.3B: transformer and encoder at FP8 fit 8.19 GB",
+          sc.quantized_total("wan13b"), 7.35, tol=0.05)
+    claim("Wan 1.3B: and that is under the published requirement",
+          sc.quantized_total("wan13b") <= 8.19,
+          "%.2f <= 8.19" % sc.quantized_total("wan13b"))
+    check("Wan 14B: transformer and encoder at FP8 is the quoted 20 GiB",
+          sc.quantized_total("wan14b"), 20.0, tol=0.5)
+    check("MiniMax H3: the encoder at FP8 is the quoted 108 GB",
+          sc.quantized_total("h3", roles=("encoder",)), 108.0, tol=3.5)
+
+    print("\n== the steps ==")
+    check("SDXL: 30 steps, two passes each",
+          sc.PIPELINE_BY_KEY["sdxl"]["passes"], 60)
+    check("Wan: 40 steps, two passes each",
+          sc.PIPELINE_BY_KEY["wan14b"]["passes"], 80)
+    check("Piper: one pass, no loop", sc.PIPELINE_BY_KEY["piper"]["passes"], 1)
+    claim("FLUX runs one pass per step (guidance is distilled)",
+          sc.PIPELINE_BY_KEY["flux"]["cfg"] is False)
+
     print("\n== the table the deck prints ==")
     print("%-26s %-7s %-12s %6s %6s" % ("model", "modality", "tier",
                                         "low", "high"))

@@ -207,3 +207,201 @@ NODES = [
 
 for _n in NODES:
     _n["total_gb"] = _n["per_card_gb"] * _n["cards"]
+
+# ---------------------------------------------------------------------------
+# Inside the pipeline.  A model name names one box in a graph.
+#
+# Every pipeline in this lecture is a tokenizer or two, a text encoder, a
+# backbone with a sampler loop around it, and a decoder — plus the boxes that
+# are not models at all: a scheduler, a phonemiser, an image processor.
+#
+# Sizes are the BF16 size of the published files.  Where a repository ships
+# fp32 (both Wan repos do) the number here is half the file, and `src_gb`
+# records what the file actually is.  `params_b` is set only where the
+# parameter count is published independently of the file, so that check.py
+# can hold the file to the deck's own rule — bytes = parameters x bytes per
+# weight — rather than to itself.
+#
+# Every row was measured from the Hugging Face repository file listing; the
+# repository is named in `source`.
+# ---------------------------------------------------------------------------
+
+PIPELINES = [
+    dict(
+        key="piper", name="Piper TTS", task="text to speech", tier="potato",
+        source="rhasspy/piper-voices, en_US-lessac-medium",
+        steps=1, cfg=False,
+        components=[
+            dict(role="encoder", name="espeak-ng", gb=0.0, params_b=None,
+                 neural=False, note="a rule table, not weights"),
+            dict(role="backbone", name="VITS", gb=0.063, params_b=None,
+                 neural=True,
+                 note="text encoder, duration predictor, flow and HiFi-GAN "
+                      "in one ONNX graph"),
+        ]),
+    dict(
+        key="sdxl", name="SDXL", task="text to image", tier="consumer",
+        source="stabilityai/stable-diffusion-xl-base-1.0",
+        steps=30, cfg=True,
+        components=[
+            dict(role="tokenizer", name="2 x CLIP tokenizer", gb=0.0,
+                 params_b=None, neural=False, note="77 tokens each"),
+            dict(role="encoder", name="CLIP ViT-L", gb=0.246, params_b=None,
+                 neural=True, note="768-dim"),
+            dict(role="encoder", name="OpenCLIP ViT-bigG", gb=1.389,
+                 params_b=None, neural=True, note="1280-dim"),
+            dict(role="backbone", name="UNet", gb=5.135, params_b=None,
+                 neural=True, note="2.6B parameters"),
+            dict(role="decoder", name="VAE", gb=0.167, params_b=None,
+                 neural=True, note="8x compression, 4 channels"),
+            dict(role="scheduler", name="Euler", gb=0.0, params_b=None,
+                 neural=False, note="no weights"),
+        ]),
+    dict(
+        key="flux", name="FLUX.1 dev", task="text to image", tier="consumer",
+        source="black-forest-labs/FLUX.1-dev",
+        steps=28, cfg=False,
+        components=[
+            dict(role="encoder", name="CLIP ViT-L", gb=0.25, params_b=None,
+                 neural=True, note="768-dim"),
+            dict(role="encoder", name="T5-XXL", gb=9.52, params_b=None,
+                 neural=True, note="the second biggest box in the pipeline"),
+            dict(role="backbone", name="DiT", gb=23.80, params_b=12.0,
+                 neural=True, note="12B parameters, guidance distilled"),
+            dict(role="decoder", name="VAE", gb=0.17, params_b=None,
+                 neural=True, note="8x compression, 16 channels"),
+        ]),
+    dict(
+        key="wan13b", name="Wan 2.1 1.3B", task="text to video", tier="consumer",
+        source="Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        steps=40, cfg=True,
+        components=[
+            dict(role="encoder", name="umT5-XXL", gb=11.36, src_gb=22.72,
+                 params_b=None, neural=True,
+                 note="4096-dim; ships fp32"),
+            dict(role="backbone", name="WanTransformer3DModel", gb=2.84,
+                 src_gb=5.68, params_b=1.32, neural=True,
+                 note="1.3B parameters; ships fp32"),
+            dict(role="decoder", name="3D causal VAE", gb=0.254, src_gb=0.508,
+                 params_b=None, neural=True,
+                 note="8x space, 4x time, 16 channels; ships fp32"),
+        ]),
+    dict(
+        key="wan14b", name="Wan 2.1 14B", task="text to video",
+        tier="workstation", source="Wan-AI/Wan2.1-T2V-14B-Diffusers",
+        steps=40, cfg=True,
+        components=[
+            dict(role="encoder", name="umT5-XXL", gb=11.36, src_gb=22.72,
+                 params_b=None, neural=True,
+                 note="4096-dim, 512 tokens; ships fp32"),
+            dict(role="backbone", name="WanTransformer3DModel", gb=28.58,
+                 src_gb=57.16, params_b=14.29, neural=True,
+                 note="40 layers, patch (1,2,2); ships fp32"),
+            dict(role="decoder", name="3D causal VAE", gb=0.254, src_gb=0.508,
+                 params_b=None, neural=True,
+                 note="8x space, 4x time, 16 channels; ships fp32"),
+        ]),
+    dict(
+        key="h3", name="MiniMax H3", task="text and image to video and audio",
+        tier="server", source="MiniMaxAI/MiniMax-H3 (FL2VA variant)",
+        steps=None, cfg=None,
+        components=[
+            dict(role="encoder", name="Qwen3-VL", gb=66.73, params_b=None,
+                 neural=True,
+                 note="a whole vision-language model as the prompt reader"),
+            dict(role="backbone", name="video transformer", gb=66.28,
+                 params_b=33.1, neural=True, note="33B parameters"),
+            dict(role="decoder", name="video VAE", gb=10.42, params_b=None,
+                 neural=True, note="the largest decoder in the lecture"),
+            dict(role="decoder", name="audio VAE", gb=0.61, params_b=None,
+                 neural=True, note="a second decoder, for the sound"),
+            dict(role="backbone", name="reference transformer", gb=66.28,
+                 params_b=33.1, neural=True, variant_only=True,
+                 note="only the Ref2VA variant loads it"),
+            dict(role="scheduler", name="2 schedulers", gb=0.0, params_b=None,
+                 neural=False, note="one for video, one for audio"),
+        ]),
+]
+
+PIPELINE_BY_KEY = {p["key"]: p for p in PIPELINES}
+PIPELINE_ROLES = ("encoder", "backbone", "decoder")
+
+for _p in PIPELINES:
+    _p["total_gb"] = sum(c["gb"] for c in _p["components"]
+                         if not c.get("variant_only"))
+    for _r in PIPELINE_ROLES:
+        _p[_r + "_gb"] = sum(c["gb"] for c in _p["components"]
+                             if c["role"] == _r and not c.get("variant_only"))
+        _p["share_" + _r] = _p[_r + "_gb"] / _p["total_gb"]
+    _p["passes"] = (None if _p["steps"] is None
+                    else _p["steps"] * (2 if _p["cfg"] else 1))
+
+
+def at_precision(gb, bytes_per_weight, from_bytes=2.0):
+    """A BF16 size, re-stated at another precision."""
+    return gb * bytes_per_weight / from_bytes
+
+
+def quantized_total(key, roles=("backbone", "encoder"), bytes_per_weight=1.0):
+    """The pipeline with some of its boxes at a narrower precision.
+
+    This is the deck's third dial, applied to a whole graph: the boxes named
+    in `roles` get fewer bytes per weight, everything else keeps its BF16
+    size.
+    """
+    total = 0.0
+    for c in PIPELINE_BY_KEY[key]["components"]:
+        if c.get("variant_only"):
+            continue
+        if c["role"] in roles:
+            total += at_precision(c["gb"], bytes_per_weight)
+        else:
+            total += c["gb"]
+    return total
+
+
+# ---------------------------------------------------------------------------
+# What each published memory requirement turns out to be.  A published number
+# below the BF16 graph is the graph with a box quantized — which is Part II's
+# lesson, applied to the numbers the deck already quotes.
+# ---------------------------------------------------------------------------
+
+REQUIREMENTS = [
+    dict(key="sdxl", published=8.0,
+         note="the whole graph at BF16 fits, which is why SDXL is the "
+              "consumer exemplar"),
+    dict(key="flux", published=24.0,
+         note="the transformer alone at FP16; the graph is 33.7 GB"),
+    dict(key="wan13b", published=8.19,
+         note="the graph with the transformer and encoder at FP8"),
+    dict(key="wan14b", published=20.0,
+         note="the graph with the transformer and encoder at FP8"),
+    dict(key="h3", published=108.0,
+         note="the graph with the 66.7 GB encoder at FP8"),
+]
+
+REQUIREMENT_BY_KEY = {r["key"]: r for r in REQUIREMENTS}
+
+# ---------------------------------------------------------------------------
+# The shapes the steps move around.  These are the numbers on the
+# "how it works" slides, and every one of them is derived, not typed.
+# ---------------------------------------------------------------------------
+
+SDXL_SHAPES = dict(
+    size=1024, compression=8, latent_channels=4, tokens=77,
+    clip_l_dim=768, bigg_dim=1280,
+)
+SDXL_SHAPES["latent"] = SDXL_SHAPES["size"] // SDXL_SHAPES["compression"]
+SDXL_SHAPES["cond_dim"] = SDXL_SHAPES["clip_l_dim"] + SDXL_SHAPES["bigg_dim"]
+
+WAN_SHAPES = dict(
+    frames=81, fps=16, latent_channels=16, space=8, time=4,
+    image_channels=16, mask_channels=4,
+    height=480, width=832,
+)
+WAN_SHAPES["latent_frames"] = (WAN_SHAPES["frames"] - 1) // WAN_SHAPES["time"] + 1
+WAN_SHAPES["latent_height"] = WAN_SHAPES["height"] // WAN_SHAPES["space"]
+WAN_SHAPES["latent_width"] = WAN_SHAPES["width"] // WAN_SHAPES["space"]
+WAN_SHAPES["in_channels_i2v"] = (WAN_SHAPES["latent_channels"]
+                                 + WAN_SHAPES["image_channels"]
+                                 + WAN_SHAPES["mask_channels"])

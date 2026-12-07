@@ -1,6 +1,6 @@
 ---
 title: "How Big a Computer Does This Need?"
-subtitle: "From a $50 board to an 8-GPU rack: what generative AI costs in memory, and then in power"
+subtitle: "What a generative pipeline is made of, what it costs in memory, and then in power"
 author: "CS 2010 — Computing Fundamentals"
 date: today
 format:
@@ -40,6 +40,9 @@ There are four honest answers, and the model names are only the labels on them.
 Every number in this lecture lives in one table in `figs/scaling.py`. The figures
 are drawn from it, and `make check-figs` fails if the arithmetic and the slides
 disagree.
+
+Part I opens the models up: what is inside one, and what else has to be loaded
+to run it.
 
 ::: {.notes}
 This table is the contract for the whole lecture. Each rung gets the same
@@ -118,7 +121,7 @@ This is the slide that stops the "divide the parameters by the bytes and you
 are done" answer from being quite right.
 
 HunyuanVideo is 26 GB of weights and 60 to 80 GB of 720p. The model is under
-half the bill; the video is the rest. Keep that ratio in mind for Part III.
+half the bill; the video is the rest. Keep that ratio in mind for Part IV.
 
 The MiniMax H3 row is the same lesson at server scale: 33B parameters is 66 GB,
 and the reference deployment needs 108.
@@ -141,7 +144,100 @@ The ladder reappears at the start of each part with the current rung lit, so
 the audience always knows where it is.
 :::
 
-# Part I — The Potato
+# Part I — The Pipeline
+
+A model name names **one box**. The graph around it is what has to fit.
+
+## A model is one box in a graph {.smaller}
+
+![](figs/fig-pipeline.svg){width="98%"}
+
+Four boxes do the work: a **tokenizer** turns text into numbers, a **text
+encoder** turns those into meaning, a **backbone** turns noise into an image
+one small step at a time, and a **decoder** turns the result into pixels,
+frames or samples.
+
+The rest of the graph is boxes that are not models at all — a scheduler, a
+phonemiser, an image processor — and one thing that is not a box: the loop.
+
+::: {.notes}
+Walk the diagram once with SDXL in mind: the prompt is tokenized, read by two
+text encoders, and the result conditions a UNet that is called thirty times.
+The decoder is called once, at the end.
+
+Then say what changes across the lecture: Piper has no loop at all, FLUX has a
+loop but no second pass, and MiniMax H3 has two of every box because it makes
+video and sound together.
+
+The band at the bottom is the memory people forget to budget: the tokenizers,
+the schedulers, the safety checker. None of them are weights and all of them
+have to be loaded.
+:::
+
+## The steps are always the same five {.smaller}
+
+1. **Encode the prompt.** Text becomes a few hundred vectors.
+2. **Start from noise.** A tensor of the output's shape, drawn at random.
+3. **Denoise.** N steps. Each is one pass of the backbone — and with guidance,
+   two: one with the prompt, one with an empty prompt.
+4. **Decode.** The VAE turns the small latent back into pixels or samples.
+5. **Post-process.** Safety check, resample, mux into a container.
+
+| pipeline | steps | passes of the backbone |
+|---|---|---|
+| **Piper** | 1 | 1 |
+| **SDXL** | 30 | 60 |
+| **FLUX.1** | 28 | 28 |
+| **Wan 2.1** | 40 | 80 |
+
+<div class="formula">noise = empty + s · (prompt − empty)</div>
+
+Guidance subtracts the empty-prompt prediction from the prompted one. That is
+why the batch is two and the wall clock is double.
+
+::: {.notes}
+Step three is the whole of diffusion, and step five is the one students have
+never thought about.
+
+The guidance line is worth writing on the board: it is a linear extrapolation
+away from "nothing in particular". `s` is the scale, usually 5 to 7 for SDXL.
+
+SDXL's config has `force_zeros_for_empty_prompt: true` — the empty prompt is
+literally a tensor of zeros, so the unconditional pass is cheap to describe
+and still costs a full forward pass.
+
+FLUX is the exception: its guidance is distilled into the model, so there is
+no empty prompt and no second pass. One pass per step, and half the work.
+:::
+
+## The name on the tin is one box {.smaller}
+
+![](figs/fig-encoders.svg){width="98%"}
+
+Between a quarter and a half of every pipeline is reading the prompt. On Wan's
+1.3B model the text encoder is **four times** the video model; on MiniMax H3 it
+is **bigger than the video transformer**.
+
+Which is also why a published memory number is not always the whole graph: of
+these five, only SDXL's is. The rest are the same graph with one box at FP8.
+
+::: {.notes}
+This is the slide that pays for the whole part.
+
+SDXL: 6.94 GB of graph against an 8 GB card — the number and the graph agree.
+FLUX: 33.7 GB of graph against a quoted 24. The 24 is the transformer alone;
+the 9.5 GB T5 is what the card cannot also hold, so people run it at FP8 or on
+the CPU. The quoted 12 GB is the transformer at FP8, which is 11.9.
+Wan 1.3B: 14.45 GB of graph against a quoted 8.19. Put the transformer and
+the 11.4 GB encoder at FP8 and it is 7.35.
+Wan 14B: 40.2 against 20. FP8 gives 20.2.
+H3: 144 against 108. The encoder at FP8 gives 110.7.
+
+So the published number is a claim about precision as well as size, and it is
+usually not the number on the tin.
+:::
+
+# Part II — The Potato
 
 A single-board computer with no GPU: **under a gigabyte** of memory, and the
 whole model has to live inside it.
@@ -208,6 +304,31 @@ measure a speech model: not tokens a second, but seconds per second of audio.
 
 0.982 means it is very slightly slower than real time on a 2018-era board. A
 sentence of ten seconds takes ten and a bit. Nobody notices.
+:::
+
+## Inside Piper: four boxes and one pass {.smaller}
+
+![](figs/fig-piper.svg){width="98%"}
+
+espeak-ng turns letters into phonemes with a rule table — no weights, no
+inference, a few hundred kilobytes of data. The VITS graph then predicts how
+long each phoneme lasts and generates the samples directly: **one forward pass
+for the whole sentence**, no loop and no scheduler.
+
+What it needs that isn't Piper: espeak-ng, one 63 MB voice file, and
+onnxruntime. No PyTorch, no CUDA, no VAE, no safety checker.
+
+::: {.notes}
+The duration predictor is the interesting box: it decides how many samples each
+phoneme gets, which is why the same text can be read fast or slow by scaling
+one number rather than by regenerating.
+
+The whole graph is 63 MB because the decoder is a small HiFi-GAN, not a
+diffusion model. Nothing here iterates, so there is no step count to tune and
+no guidance scale to get wrong.
+
+That is what "speech is solved" means at this tier: the pipeline has one box
+that could be big, and it is not.
 :::
 
 ## Soprano is 80 million parameters and 20× real time {.smaller}
@@ -280,7 +401,7 @@ Every tier in this lecture is somebody answering that question for a different
 machine. None of the answers is wrong.
 :::
 
-# Part II — The Consumer Card
+# Part III — The Consumer Card
 
 One graphics card, **8 to 16 GB**. This is where most local generative AI
 actually happens.
@@ -352,6 +473,34 @@ and then fails at the end, when the decoder asks for its memory all at once.
 VAE slicing is the fix, and it is one line of code.
 :::
 
+## Inside SDXL: two readers and a loop {.smaller}
+
+![](figs/fig-sdxl.svg){width="98%"}
+
+The 6.94 GB is **5.14 UNet + 1.39 bigG + 0.25 CLIP-L + 0.17 VAE**. Two text
+encoders because they are good at different things — one at adjectives, the
+other at composition — and their outputs are concatenated into 2048 numbers
+per token.
+
+Then 30 Euler steps, each run twice: once with the prompt and once with an
+empty one. The VAE turns a 4 × 128 × 128 latent into 1024 × 1024 pixels.
+
+::: {.notes}
+The accounting is the point: the model people call "SDXL" is 3.5 billion
+parameters, and only three quarters of that is the UNet.
+
+Two encoders is not redundancy. CLIP ViT-L is trained on captions; OpenCLIP
+bigG is trained on a much larger and noisier set. Concatenating them gives the
+UNet a wider view of the prompt than either alone.
+
+The 8× compression is why a 1024 px image is a 128 px latent, and why the VAE
+can decode a whole image in one shot on a card that could not hold the pixels.
+
+Note the shapes: the model never sees 1024 × 1024. It sees 4 × 128 × 128, and
+the decoder is the only thing that has to deal with the real size — which is
+why VAE slicing exists.
+:::
+
 ## FLUX is the same model twice {.smaller}
 
 <div class="beat">The model</div>
@@ -363,6 +512,10 @@ visible quality difference minimal.
 
 This is Part 0's arithmetic done to a real model: half the bytes a weight, half
 the memory, same weights.
+
+Those are the transformer's numbers. Add the 9.5 GB T5 encoder and the pipeline
+is 33.7 GB — which is why a 24 GB card runs it with the encoder at FP8 or on
+the CPU.
 
 ::: {.notes}
 The clearest demonstration in the lecture that quantization is a storage
@@ -474,7 +627,7 @@ demonstration.
 That gap is what the next tier buys, and it is why the workstation tier exists.
 :::
 
-# Part III — The Workstation
+# Part IV — The Workstation
 
 **24 to 48 GB** in one card: enough to run a video model without extreme
 measures.
@@ -539,6 +692,34 @@ The 1.3B variant is worth mentioning because it shows the same family spanning
 two tiers, which is the lecture's point about soft boundaries.
 :::
 
+## Inside Wan: text, an image, and 36 channels {.smaller}
+
+![](figs/fig-wan.svg){width="98%"}
+
+Text-plus-image-to-video adds two boxes: a **CLIP image encoder** for what the
+picture means, and a **3D VAE** that compresses time as well as space. The
+first frame becomes 16 channels, and a 4-channel mask says which channels are
+noise. That is the 36.
+
+At BF16 the graph is 40.2 GB. The published 20 GiB is the same graph with the
+transformer and the encoder at FP8: 14.3 + 5.7 + 0.3 = **20.2**.
+
+::: {.notes}
+The 36 channels are the whole difference between text-to-video and
+image-to-video: 16 channels of noise, 16 channels of the encoded first frame,
+and 4 channels of mask that say which is which. The transformer is otherwise
+the same model.
+
+That is a cheap trick and it is worth saying out loud: conditioning on an image
+costs channels, not a second network. What it does cost is the image encoder,
+which is a whole CLIP vision model and a separate download.
+
+The 3D VAE compresses 8× in space and 4× in time, so 81 frames become 21
+latent frames. The transformer never sees 81 images; it sees 21 latents of
+60 × 104. That is also why the tiling is temporal — the expensive axis is the
+one the VAE compressed.
+:::
+
 ## Why video costs more than its weights {.smaller}
 
 <div class="beat">Why this method?</div>
@@ -601,7 +782,7 @@ Once you accept that, the server tier stops being a bigger version of this one
 and becomes a different problem.
 :::
 
-# Part IV — The Server
+# Part V — The Server
 
 **A hundred gigabytes and up**, usually across eight GPUs. The model stops being
 the hard part.
@@ -662,6 +843,39 @@ video.
 
 Seven per cent is the number that makes the turn: the model is no longer what
 you are buying the computer for.
+:::
+
+## The graph at server scale {.smaller}
+
+| box | what it is | at BF16 |
+|---|---|---|
+| **Qwen3-VL** | the prompt reader: a whole vision-language model | 66.7 GB |
+| **video transformer** | 33B parameters | 66.3 GB |
+| **video VAE** | the decoder | 10.4 GB |
+| **audio VAE** | a second decoder, for the sound | 0.6 GB |
+| **two schedulers** | one for video, one for audio | — |
+
+144 GB of files, plus a second 66 GB transformer for the reference variant. The
+108 GB deployment is this graph with the encoder at FP8: 66.3 + 33.4 + 11.0 =
+**110.7**.
+
+The prompt reader is the biggest box, and it is not the model on the tin.
+
+::: {.notes}
+The last slide of the pipeline story, and the most extreme version of its
+lesson.
+
+Qwen3-VL is not a text encoder in the CLIP sense: it is a vision-language model
+that can look at the reference image or video as well as read the prompt. That
+is why the same box can serve the text-to-video, image-to-video and
+reference-to-video variants.
+
+Two transformers because the reference variant keeps a second one; two VAEs
+because the output is video and sound together; two schedulers because the two
+latents are denoised on their own schedules.
+
+None of these are things you can divide by the bytes of one file. The 108 GB
+number only makes sense as a graph.
 :::
 
 ## PhobosStream: 19.5 GB through 1.25 GB {.smaller}
@@ -776,6 +990,27 @@ cell.
 
 The last line is the lecture in one sentence: the arithmetic is fixed, and the
 tier is which cost you chose to pay.
+:::
+
+## The five steps, five pipelines {.smaller}
+
+| pipeline | steps × passes | encoder | backbone | decoder |
+|---|---|---|---|---|
+| **Piper** | 1 × 1 | espeak-ng, rules | VITS, 63 MB | in the same file |
+| **SDXL** | 30 × 2 | 2 CLIPs, 1.6 GB | UNet, 5.1 GB | VAE, 0.17 GB |
+| **FLUX.1** | 28 × 1 | CLIP + T5, 9.8 GB | DiT, 23.8 GB | VAE, 0.17 GB |
+| **Wan 2.1 14B** | 40 × 2 | umT5, 11.4 GB | DiT, 28.6 GB | 3D VAE, 0.25 GB |
+| **MiniMax H3** | — | Qwen3-VL, 66.7 GB | 2 × 66.3 GB | 2 VAEs, 11.0 GB |
+
+FLUX has no second pass — its guidance is distilled into the model, so there
+is no empty prompt to run. Everything else here runs the backbone twice a step.
+
+::: {.notes}
+The table to remember a week later: every row is the same five steps, and the
+columns are the boxes you have to budget for.
+
+Point at the encoder column and then at the memory tiers: on the potato the
+encoder is a rule table, and at the server it is bigger than the model.
 :::
 
 ## Every model in this lecture on one axis {.smaller}
